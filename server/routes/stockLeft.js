@@ -19,16 +19,24 @@ async function mirror(snap) {
   } catch (err) { console.error('Could not copy the bot counts into BOH:', err.message); return { saved: [] }; }
 }
 
-// Home box: the 03:00 snapshot. ?refresh=1 asks the bot now (still read only).
+// Home box: live. Every call asks the bot's menu feed now (read only). If the bot cannot be reached it falls back to the
+// last saved copy and says so. The copy into Ready Counts (mirror) still only runs on the 03:00 snapshot, on Reload
+// (?refresh=1) and when there is no saved copy yet, so just opening the page never writes to a sheet.
 async function stockLeftJson(req, res) {
   try {
-    let snap = await bot.loadSnapshot(store);
+    const saved = await bot.loadSnapshot(store);
+    let snap = saved;
     let note = '';
-    if (String(req.query.refresh || '') === '1' || !snap) {
-      try { snap = await bot.fetchSnapshot(); await bot.saveSnapshot(store, snap); await mirror(snap); }
-      catch (err) { note = err.message; }
+    let live = false;
+    try {
+      snap = await bot.fetchSnapshot();
+      live = true;
+      await bot.saveSnapshot(store, snap);
+      if (String(req.query.refresh || '') === '1' || !saved) await mirror(snap);
+    } catch (err) {
+      note = saved ? `Could not reach the order app (${err.message}) so this is the last saved copy.` : err.message;
     }
-    res.json({ snapshot: snap, note });
+    res.json({ snapshot: snap, note, live });
   } catch (err) { console.error(err); res.status(500).json({ error: String((err && err.message) || err) }); }
 }
 async function runSnapshot() { const snap = await bot.fetchSnapshot(); await bot.saveSnapshot(store, snap); await mirror(snap); return snap; }

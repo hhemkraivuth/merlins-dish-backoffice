@@ -126,7 +126,7 @@ async function load() {
 // Same full list as the Weekly Receipts page.
 const loadShop = (refresh) => window.ShoppingPlan && window.ShoppingPlan.load($('shopPlan'), { compact: true, refresh });
 
-// What is left, from the customer bot (read only), taken at 03:00 each day.
+// What is left, from the customer bot (read only), live each time the page opens (last saved copy if the bot is unreachable).
 async function loadStock(refresh) {
   const box = $('stockLeft');
   try {
@@ -139,7 +139,7 @@ async function loadStock(refresh) {
     const rows = snap.items.length
       ? snap.items.map((i) => `<div class="stock-line"><span>${esc(i.name)}</span><b>${i.soldOut ? 'Sold out' : (i.sizes && i.sizes.length ? i.sizes.map((z) => `${z.left} ${esc(z.name)}`).join(', ') : i.left)}</b></div>`).join('')
       : '<p class="muted">The bot has no counts set. Use "setstock" or "left" in the bot group.</p>';
-    box.innerHTML = `${rows}<p class="muted">As at ${esc(when)} Bangkok time.${d.note ? ' ' + esc(d.note) : ''}</p>`;
+    box.innerHTML = `${rows}<p class="muted">${d.live ? 'Live from the order app, ' : ''}As at ${esc(when)} Bangkok time.${d.note ? ' ' + esc(d.note) : ''}</p>`.replace('Live from the order app, As at', 'Live from the order app, as at');
   } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
 }
 // Same as typing "left ..." in the LINE group: updates the order app and BOH together.
