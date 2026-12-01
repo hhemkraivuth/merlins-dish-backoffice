@@ -10,6 +10,7 @@ Read this first. It holds the rules every session on this repo needs, so nobody 
 - Access (Lily, 01/12/2026, angry that I asked): she has already given access to the repo, the built-in browser and Chrome for this project. NEVER say a browser or access is unavailable, and never ask her to open the desktop app (she is already on it). Load the tools with ToolSearch (Claude_Browser, claude-in-chrome) and use them. The BOH address is in Project doc claude/boh-address.md. Only report a block after really trying every route.
 - Never ask Lily something she already told you (she gave the Ti and Familia breakdown: 1920 + 2504 = 4424 with VAT 7%, so the lines include VAT). Work it out and say it.
 - Every BOH action she may need must be a button on the web, not only a typed command like the LINE group.
+- Recipe card rule (Lily, 01/12/2026, said many times): in a cook note only the ingredients she lists are changed. Everything she leaves out stays at the recipe card amount, and that amount MUST still come off stock every batch (bags, lots, blends), exactly like tomato paste, thyme or flour. Never ask her to type a usual amount. Blend parts (Ti, Familia, Castle Creek wine) come off their own lots at the blend ratio every time she makes Red Wine Beef Stew.
 - BOH web is her main channel. The private BOH LINE group is secondary. Anything built for LINE needs a web way to do it too.
 - BOH pages: very little text, detail one tap away, same kind of item in one box, compact on a phone.
 

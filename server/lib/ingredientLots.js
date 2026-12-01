@@ -216,4 +216,4 @@ async function addLots(items) {
 // "1000g", "2kg", "8pc" -> { qty (g / ml / piece), unit } or null
 function toBaseQty(qtyText) { return parsePurchaseUnit(qtyText); }
 
-module.exports = { LotBook, loadLotBook, loadUntracked, saveLotBook, addLots, baseUnit, toBaseQty, DEFAULT_UNTRACKED, LOTS_TAB, USAGE_TAB, UNTRACKED_TAB, LOT_HEADERS, newLotId };
+module.exports = { LotBook, loadLotBook, loadUntracked, saveLotBook, saveLots: saveLotBook, addLots, baseUnit, toBaseQty, DEFAULT_UNTRACKED, LOTS_TAB, USAGE_TAB, UNTRACKED_TAB, LOT_HEADERS, newLotId };

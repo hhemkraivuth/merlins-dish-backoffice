@@ -27,7 +27,7 @@ function defaultDeps() {
     writeBatch: cookLog.writeBatch,
     tidy: cookLog.tidyCookLogs,
     deductStock,
-    deductBags: (result, key) => require('../lib/bagDeduct').deductForBatch(result, key),
+    deductBags: (result, key) => require('../lib/bagDeduct').deductForBatch(result, key, undefined, { guess: true }),
     meatInHand: (names) => require('../lib/bagDeduct').inHand(names),
     loadLotBook: () => lots.loadLotBook(bangkokToday()),
     saveLots: lots.saveLots,
