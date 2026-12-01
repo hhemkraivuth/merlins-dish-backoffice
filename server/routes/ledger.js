@@ -67,7 +67,8 @@ async function summary(req, res) {
     const { daily, weekly, monthly } = await svc.computeReports();
     const borrowed = await borrowedLib.loadBorrowed();
     const bank = await borrowedLib.loadBank();
-    res.json({ bank, daily: (daily || []).map(shape), weekly: weekly.map(shape), monthly: monthly.map(shape), profit: withHistory(monthly).map((m) => shape({ ...m, borrowed: borrowed.get(m.key) ?? null })) });
+    const bankNow = require('../lib/bankEstimate').estimate(bank, daily, monthly, borrowed);
+    res.json({ bank, bankNow, daily: (daily || []).map(shape), weekly: weekly.map(shape), monthly: monthly.map(shape), profit: withHistory(monthly).map((m) => shape({ ...m, borrowed: borrowed.get(m.key) ?? null })) });
   } catch (err) { fail(res, err); }
 }
 
@@ -145,7 +146,7 @@ async function updateRow(req, res) {
 }
 
 async function saveBank(req, res) {
-  try { res.json(await borrowedLib.saveBank(req.body && req.body.amount, req.body && req.body.asOf)); }
+  try { res.json(await borrowedLib.saveBank(req.body && req.body.amount, req.body && req.body.asOf, req.body && req.body.upTo)); }
   catch (err) { if (/must (look|be)/.test(String(err.message))) return res.status(400).json({ error: err.message }); fail(res, err); }
 }
 
