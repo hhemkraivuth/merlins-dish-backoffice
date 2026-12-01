@@ -159,6 +159,12 @@ async function runBatch(batch, deps, shorthand, priceBook, { today, source = 'LI
   result.flags.unshift(...extraFlags);
   result.rd = !!batch.rd;
 
+  // An unrecognised word is never skipped silently: nothing is logged until Lily approves the guess (or fixes the word).
+  if (result.unknown && result.unknown.length) {
+    try { await require('./shorthandApprove').rememberGuesses(result.unknown); } catch (err) { /* the reply below still tells her what to send */ }
+    return { status: 'needs_approval', result, text: require('./shorthandApprove').askText(result) };
+  }
+
   if (!result.yield) {
     return { status: 'nolog', result, text: formatBatchReply(result, batch.rd ? 'NOT logged. An R&D batch needs its portions in the same note, for example "rd bolo" then "yield 6". Send it again.' : 'NOT logged. Add the number of servings yielded and send it again.') };
   }

@@ -60,6 +60,17 @@ function applySwaps(recipe, shorthand, batch, notes) {
   return { ...recipe, ingredients };
 }
 
+// A best guess for a typed word that matched nothing: recipe lines starting with it first, then lines containing it as a word,
+// then lines whose words start with those letters (ms = Mushroom - sauce is not guessed, only mushroom).
+function guessIngredient(token, recipe, ambiguous) {
+  const t = normName(token).replace(/\s+/g, ' ');
+  const names = recipe.ingredients.map((i) => i.name);
+  const starts = names.filter((n) => normName(n).startsWith(t));
+  const words = names.filter((n) => normName(n).split(/[ -]+/).some((w) => w === t || (t.length >= 2 && w.startsWith(t))));
+  const pool = [...new Set([...(ambiguous || []), ...starts, ...words])];
+  return { guess: pool[0] || null, alternatives: pool.slice(1, 4), sure: pool.length === 1 };
+}
+
 function costBatch({ batch, recipe: recipeIn, shorthand, priceBook, lotBook = null, usualYieldRatio = 0.75, inHand = null, hidden = null }) {
   const flags = [];
   const notes = [];
@@ -158,12 +169,14 @@ function costBatch({ batch, recipe: recipeIn, shorthand, priceBook, lotBook = nu
     if (qty <= 0) continue;
     priceLine('Ingredient', ing.name, qty, ing.unit, ing.sheetCost, fromNote !== undefined ? 'note' : 'recipe');
   }
+  const unknown = []; // typed words BOH could not place: the batch is not logged until Lily approves a guess
   for (const ex of extras) {
     const p = priceBook.lookup(ex.name, date);
     if ((p && !p.missing) || freeSet.has(normName(ex.name))) {
       flags.push(`"${ex.token}" is not in the ${recipe.dish} recipe. Costed as an extra line.`);
       priceLine('Ingredient', ex.name, ex.qty, ex.unit, null, 'note (extra)');
     } else {
+      unknown.push({ token: ex.token, qty: ex.qty, unit: ex.unit, ...guessIngredient(ex.token, recipe, ex.ambiguous) });
       flags.push(ex.ambiguous
         ? `"${ex.token}" could be ${ex.ambiguous.join(' or ')} in the ${recipe.dish} recipe. Left out of the cost. Type the full name or add it to the Shorthand tab.`
         : `"${ex.token}" not recognised in the ${recipe.dish} recipe or the Price Log. Left out of the cost. Add it to the Shorthand tab if it is shorthand.`);
@@ -254,6 +267,7 @@ function costBatch({ batch, recipe: recipeIn, shorthand, priceBook, lotBook = nu
     sellingPrice: recipe.sellingPrice,
     flags,
     notes,
+    unknown,
   };
 }
 
