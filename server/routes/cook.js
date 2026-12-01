@@ -287,7 +287,12 @@ function createCook(getDeps, getCommandDeps = () => require('./line').getDefault
     }
   }
 
-  return { dishes, recipe, submit, note, openList, openComplete, openDrop, deleteBatch, recost };
+  async function tidyLines(req, res) {
+    try { res.json({ ok: true, ...(await require('../lib/tidyLines').tidyLines({ rename: (req.body || {}).rename })) }); }
+    catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
+  }
+
+  return { dishes, recipe, submit, note, openList, openComplete, openDrop, deleteBatch, recost, tidyLines };
 }
 
 let d = null;
