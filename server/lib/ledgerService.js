@@ -268,6 +268,7 @@ async function loadAll() {
   const [ledgerRows, cookLog, cookSizes, expense, handoffs, overheadRows, stockCounts, lotRows, levelRows, grabAdRows, walletRows, wasteRows, closedRows, rdRows, ingWasteRows] = await Promise.all([
     readOrEmpty(LEDGER_TAB), readOrEmpty('Cook Log'), readOrEmpty('Cook Log Sizes'), readOrEmpty('Expense Log'), readOrEmpty(HANDOFF_TAB), readOrEmpty('Overheads'), readOrEmpty('Stock Counts'), readOrEmpty('Ingredient Lots'), readOrEmpty('Reorder Levels'), readOrEmpty('Grab Ads'), readOrEmpty('Wallet Paid'), readOrEmpty('Waste Log'), readOrEmpty('Closed Days'), readOrEmpty('R&D Log'), readOrEmpty('Ingredient Waste'),
   ]);
+  const grabTotalRows = await readOrEmpty('Grab Day Totals');
   const purchases = purchasesFrom(expense);
   const lotBook = new LotBook(lotRows, [], bangkokToday());
   return {
@@ -278,7 +279,7 @@ async function loadAll() {
     ingredientWaste: require('./wasteLog').ingredientWasteFrom(ingWasteRows),
     closed: require('./closedDays').closedFrom(closedRows),
     rd: require('./rdBatches').rdFrom(rdRows),
-    purchases: [...purchases.map((p) => ({ date: p.date, name: p.name, amount: p.amount || 0 })), ...overheadsFrom(overheadRows), ...grabAdsFrom(grabAdRows), ...walletPaidFrom(walletRows), ...require('./rdBatches').rdPurchases(rdRows)],
+    purchases: [...purchases.map((p) => ({ date: p.date, name: p.name, amount: p.amount || 0 })), ...overheadsFrom(overheadRows), ...grabAdsFrom(grabAdRows, grabTotalRows), ...walletPaidFrom(walletRows), ...require('./rdBatches').rdPurchases(rdRows)],
     expense: purchases.map((p) => ({ date: p.date, name: p.name, unitCost: p.unitCost })),
     handoffRows: handoffs,
     lowIngredients: lowItems(lotBook, parseLevels(levelRows)).map((x) => `${x.name}: ${Math.round(x.left)}${x.unit} left`),

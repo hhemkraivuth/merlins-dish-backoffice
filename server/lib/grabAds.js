@@ -18,7 +18,7 @@ const KNOWN = [
 const monthKey = (d) => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}`;
 
 // tabRows: the Grab Ads tab as read (header first, or empty). Returns [{ date, name, amount, kind: 'grabads' }]
-function grabAdsFrom(tabRows) {
+function grabAdsFrom(tabRows, totalsRows) {
   const fromTab = [];
   (tabRows || []).forEach((r, i) => {
     if (i === 0 && /date/i.test(String(r[0] || ''))) return;
@@ -29,7 +29,15 @@ function grabAdsFrom(tabRows) {
   });
   const covered = new Set(fromTab.map((x) => monthKey(x.date)));
   const known = KNOWN.map(([d, amount]) => ({ date: parseDate(d), name: 'Grab ads', amount, kind: 'grabads' })).filter((x) => !covered.has(monthKey(x.date)));
-  return [...fromTab, ...known];
+  // Months nobody typed in: the nightly Grab totals file carries each day's advertising fee.
+  const covered2 = new Set([...fromTab, ...known].map((x) => monthKey(x.date)));
+  const fromTotals = [];
+  (totalsRows || []).slice(1).forEach((r) => {
+    const date = parseDate(r[0]); const amount = num(r[7]);
+    if (!date || amount === null || !amount || covered2.has(monthKey(date))) return;
+    fromTotals.push({ date, name: 'Grab ads (daily totals)', amount: Math.abs(amount), kind: 'grabads' });
+  });
+  return [...fromTab, ...known, ...fromTotals];
 }
 
 module.exports = { grabAdsFrom, TAB, HEADERS, KNOWN };

@@ -42,21 +42,23 @@ async function saveBorrowed(month, amount) {
 // The bank balance Lily read off the statement, and the date of that statement. Kept in App State, edited on the Numbers page.
 // Until she saves one, the 05/11/2026 figure (already after the money taken out) is used.
 const BANK_KEY = 'bank_balance';
-const BANK_DEFAULT = { amount: 29888.86, asOf: '05/11/2026' };
+const BANK_DEFAULT = { amount: 29888.86, asOf: '05/11/2026', upTo: '' };
 async function loadBank() {
   try {
     const raw = await require('./appState').getState(BANK_KEY);
     const v = raw ? JSON.parse(raw) : null;
-    if (v && Number.isFinite(Number(v.amount))) return { amount: Number(v.amount), asOf: String(v.asOf || '') };
+    if (v && Number.isFinite(Number(v.amount))) return { amount: Number(v.amount), asOf: String(v.asOf || ''), upTo: String(v.upTo || '') };
   } catch (err) { /* fall back to the default */ }
   return BANK_DEFAULT;
 }
-async function saveBank(amount, asOf) {
+async function saveBank(amount, asOf, upTo) {
   const n = num(amount);
   if (n === null) throw new Error('The bank balance must be a number');
   const d = String(asOf || '').trim();
   if (d && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)) throw new Error('The statement date must look like 04/11/2026');
-  const v = { amount: Math.round(n * 100) / 100, asOf: d };
+  const u = String(upTo || '').trim();
+  if (u && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(u)) throw new Error('The counted up to date must look like 31/10/2026');
+  const v = { amount: Math.round(n * 100) / 100, asOf: d, upTo: u };
   await require('./appState').setState(BANK_KEY, JSON.stringify(v));
   return v;
 }

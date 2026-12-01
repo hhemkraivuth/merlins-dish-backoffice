@@ -89,6 +89,7 @@ function drawProfit(months) {
   const foot = $('profitFoot');
   if (foot) {
     foot.innerHTML = `<div class="footrow"><span class="footlabel">Left in the bank, after money taken out</span><span class="footedit"><input id="bankAmt" inputmode="decimal" value="${commas(BANK.amount)}" aria-label="Left in the bank" /> <span class="footas">as at</span> <input id="bankDate" value="${esc(BANK.asOf)}" placeholder="DD/MM/YYYY" aria-label="Date" /> <button class="borrowsave" id="bankSave">Save</button></span><b class="${BANK.amount < 0 ? 'neg' : 'pos'}">${baht(BANK.amount)}</b></div>`
+      + (BANKNOW ? `<div class="footrow" title="Statement balance, plus Grab payouts and LINE sales after ${esc(BANKNOW.countedUpTo)}, less money to take out and borrowed from this month on. Saving a new statement balance resets it."><span class="footlabel">Estimated in the bank now</span><b class="${BANKNOW.amount < 0 ? 'neg' : 'pos'}">${baht(BANKNOW.amount)}</b></div><div class="footrow"><span class="footlabel">Grab ${baht(BANKNOW.grab)} + LINE ${baht(BANKNOW.line)}, less to take out ${baht(BANKNOW.takeOut)}${BANKNOW.borrowed ? ` and borrowed ${baht(BANKNOW.borrowed)}` : ''}</span></div>` : '')
 
       ;
   }
@@ -218,6 +219,7 @@ async function showDay(from, to, p) {
 // ---- CSV downloads (open in Excel). Same columns as the tables on this page, but every period, not just what is shown. ----
 let DATA = { daily: [], weekly: [], monthly: [], profit: [] };
 let BANK = { amount: 0, asOf: '' };
+let BANKNOW = null;
 const csvCell = (v) => { const t = String(v ?? '').replace(/<[^>]*>/g, ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 function downloadCsv(name, columns, rows) {
   RAW = true;
@@ -274,6 +276,7 @@ async function load() {
     draw('weekly', d.weekly, true);
     draw('monthly', d.monthly, true);
     if (d.bank) BANK = d.bank;
+    BANKNOW = d.bankNow || null;
     drawHeads(d);
     drawProfit(d.profit || d.monthly || []);
     DATA = { daily: d.daily || [], weekly: d.weekly || [], monthly: d.monthly || [], profit: d.profit || d.monthly || [] };
