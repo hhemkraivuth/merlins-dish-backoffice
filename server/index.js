@@ -75,6 +75,7 @@ app.post('/api/cook/open/complete', cookRoute.openComplete);
 app.post('/api/cook/open/drop', cookRoute.openDrop);
 app.post('/api/cook/log/delete', cookRoute.deleteBatch);
 app.post('/api/cook/log/recost', cookRoute.recost);
+app.post('/api/cook/log/tidy-lines', cookRoute.tidyLines);
 app.post('/api/cook/note', cookRoute.note);
 
 // Mode 4: Stock Counts
