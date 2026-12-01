@@ -1,7 +1,7 @@
 // Estimated money in the Merlin's account now.
 //   saved balance (read off the statement, after money taken out)
 //   + Grab payouts and LINE direct sales dated after the statement's "counted up to" day
-//     (Grab net less the Grab ad fee, LINE net plus delivery the customer paid)
+//     (Grab net, which is already after Grab fees and ads; LINE net plus delivery the customer paid)
 //   - money to take out and borrowed for the statement's month and every month after it.
 // "Counted up to" is the day before the statement date unless one was saved with the balance (Grab pays the next day).
 const { parseDate } = require('./dates');
@@ -16,7 +16,7 @@ function estimate(bank, daily, monthly, borrowed) {
   let grab = 0; let line = 0;
   for (const d of daily || []) {
     if (day(d.from) <= day(upTo)) continue;
-    grab += (d.grab.net || 0) - (d.grab.otherFees || 0);
+    grab += d.grab.net || 0;                                  // net is already after the Grab fees and ads
     line += (d.line.net || 0) + (d.line.delivery || 0);
   }
   const firstMonth = Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), 1);
