@@ -500,8 +500,31 @@ async function renderBatchCook() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Request failed');
       const html = data.replies.map((r) => `<div class="result-card"><pre style="white-space:pre-wrap;font:inherit;margin:0">${escapeHtml(r)}</pre></div>`).join('');
-      noteResult.appendChild(el(`<div>${html}</div>`));
-      noteInput.value = '';
+      const box = el(`<div>${html}</div>`);
+      noteResult.appendChild(box);
+      // A word BOH did not know comes with a guess: one tap approves it and the same note is sent again straight away.
+      const sentText = noteInput.value; const sentRd = rdTop.checked || undefined;
+      const asks = [...data.replies.join('\n').matchAll(/•\s*"([^"]+)":\s*is it ([^?]+)\?[^\n]*?Reply:\s*(ok [^\n]+)/g)];
+      if (asks.length) {
+        const bar = el('<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>');
+        asks.forEach((a) => {
+          const full = a[3].includes('=') ? a[3].split('=')[1].trim() : a[2].split(' (or ')[0].trim();
+          const b = el(`<button type="button" class="stock-count-button">Yes, ${escapeHtml(a[3].replace(/^ok\s+/i, '').split('=')[0].trim())} = ${escapeHtml(full)}</button>`);
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            try {
+              const r1 = await fetch('/api/cook/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: a[3] }) });
+              const d1 = await r1.json(); if (!r1.ok) throw new Error(d1.error || 'Request failed');
+              const r2 = await fetch('/api/cook/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: sentText, rd: sentRd }) });
+              const d2 = await r2.json(); if (!r2.ok) throw new Error(d2.error || 'Request failed');
+              noteResult.appendChild(el(`<div>${d2.replies.map((r) => `<div class="result-card"><pre style="white-space:pre-wrap;font:inherit;margin:0">${escapeHtml(r)}</pre></div>`).join('')}</div>`));
+              bar.remove(); reloadCooking();
+            } catch (err) { b.disabled = false; noteResult.appendChild(el(`<div class="result-card"><pre class="error-item" style="white-space:pre-wrap;font:inherit;margin:0">${escapeHtml(err.message)}</pre></div>`)); }
+          });
+          bar.appendChild(b);
+        });
+        box.appendChild(bar);
+      } else { noteInput.value = ''; }
       rdReset();
       reloadCooking();
     } catch (err) {
