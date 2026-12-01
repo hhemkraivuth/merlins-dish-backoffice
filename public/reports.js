@@ -88,8 +88,8 @@ function drawProfit(months) {
   // These two lines sit under the table, not in it. As table rows their long text stretched the Month and Borrowed columns.
   const foot = $('profitFoot');
   if (foot) {
-    foot.innerHTML = `<div class="footrow"><span class="footlabel">Left in the bank, after money taken out</span><span class="footedit"><input id="bankAmt" inputmode="decimal" value="${commas(BANK.amount)}" aria-label="Left in the bank" /> <span class="footas">as at</span> <input id="bankDate" value="${esc(BANK.asOf)}" placeholder="DD/MM/YYYY" aria-label="Date" /> <button class="borrowsave" id="bankSave">Save</button></span><b class="${BANK.amount < 0 ? 'neg' : 'pos'}">${baht(BANK.amount)}</b></div>`
-      + (BANKNOW ? `<div class="footrow" title="Statement balance, plus Grab payouts and LINE sales after ${esc(BANKNOW.countedUpTo)}, less money to take out and borrowed from this month on. Saving a new statement balance resets it."><span class="footlabel">Estimated in the bank now</span><b class="${BANKNOW.amount < 0 ? 'neg' : 'pos'}">${baht(BANKNOW.amount)}</b></div><div class="footrow"><span class="footlabel">Grab ${baht(BANKNOW.grab)} + LINE ${baht(BANKNOW.line)}, less to take out ${baht(BANKNOW.takeOut)}${BANKNOW.borrowed ? ` and borrowed ${baht(BANKNOW.borrowed)}` : ''}</span></div>` : '')
+    foot.innerHTML = `<div class="footrow"><span class="footlabel">Bank statement balance (after money taken out)</span><span class="footedit"><input id="bankAmt" inputmode="decimal" value="${commas(BANK.amount)}" aria-label="Left in the bank" /> <span class="footas">as at</span> <input id="bankDate" value="${esc(BANK.asOf)}" placeholder="DD/MM/YYYY" aria-label="Date" /> <button class="borrowsave" id="bankSave">Save</button></span></div>`
+      + (BANKNOW ? `<div class="footrow" title="Statement balance, plus Grab payouts and LINE sales after ${esc(BANKNOW.countedUpTo)}, less money to take out and borrowed from this month on. Saving a new statement balance resets it."><span class="footlabel">Left in the bank now</span><b class="${BANKNOW.amount < 0 ? 'neg' : 'pos'}">${baht(BANKNOW.amount)}</b></div><div class="footrow"><span class="footlabel">Statement ${baht(BANKNOW.balance)} + Grab ${baht(BANKNOW.grab)} + LINE ${baht(BANKNOW.line)} − money to take out ${baht(BANKNOW.takeOut)} − borrowed ${baht(BANKNOW.borrowed)}</span></div>` : '')
 
       ;
   }
@@ -264,7 +264,8 @@ function drawHeads(d) {
       ${card('Rider fees paid', money(cur.line.rider), `Customers paid ${money(cur.line.delivery)} for delivery. ${cmp((p) => p.line.rider)}`)}
     </div>`;
   };
-  const bank = BANK && BANK.amount ? `<h2>In the bank</h2><div class="cards">${card('Left in the bank', money(BANK.amount), BANK.asOf ? `As at ${esc(BANK.asOf)}` : '')}</div>` : '';
+  const bankShown = BANKNOW ? BANKNOW.amount : (BANK && BANK.amount);
+  const bank = bankShown ? `<h2>In the bank</h2><div class="cards">${card('Left in the bank', money(bankShown), BANKNOW ? `Statement ${esc(BANK.asOf)} plus what came in since` : (BANK.asOf ? `As at ${esc(BANK.asOf)}` : ''))}</div>` : '';
   box.innerHTML = group('This month so far', last(d.monthly), last(d.monthly, 2), 'Last month') + group('This week so far', last(d.weekly), last(d.weekly, 2), 'Last week') + bank;
 }
 
