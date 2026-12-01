@@ -250,6 +250,15 @@ function createCook(getDeps, getCommandDeps = () => require('./line').getDefault
     } catch (err) { console.error('Batch delete failed:', err); res.status(500).json({ error: `Couldn't delete it. Nothing was changed.\nReason: ${err.message}` }); }
   }
 
+  // Correct one ingredient line's price in a finished batch (stock lots untouched).
+  async function recost(req, res) {
+    try {
+      const b = req.body || {};
+      const out = await require('../lib/recost').recostLine(String(b.key || ''), String(b.line || ''), { unitCost: b.unitCost, qty: b.qty });
+      res.json({ ok: true, ...out });
+    } catch (err) { console.error('Recost failed:', err); res.status(400).json({ error: `Nothing was changed. ${err.message}` }); }
+  }
+
   async function openDrop(req, res) {
     try {
       const deps = getDeps();
@@ -278,7 +287,7 @@ function createCook(getDeps, getCommandDeps = () => require('./line').getDefault
     }
   }
 
-  return { dishes, recipe, submit, note, openList, openComplete, openDrop, deleteBatch };
+  return { dishes, recipe, submit, note, openList, openComplete, openDrop, deleteBatch, recost };
 }
 
 let d = null;

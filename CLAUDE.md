@@ -7,6 +7,9 @@ Read this first. It holds the rules every session on this repo needs, so nobody 
 - Australian English, DD/MM/YYYY, Thai Baht (฿). No dashes joining clauses. Address her as "you".
 - Never say "I haven't checked". Check, then tell her. When she says fix, fix in the same turn. Never claim something works until one real test proves it.
 - Standing permission (26/11/2026): you may push and merge BOH and bot code, and edit scheduled tasks, without asking again. Check this file, the Project docs and memory for a yes before asking. System safety checks still apply. Say what was done afterwards.
+- Access (Lily, 01/12/2026, angry that I asked): she has already given access to the repo, the built-in browser and Chrome for this project. NEVER say a browser or access is unavailable, and never ask her to open the desktop app (she is already on it). Load the tools with ToolSearch (Claude_Browser, claude-in-chrome) and use them. The BOH address is in Project doc claude/boh-address.md. Only report a block after really trying every route.
+- Never ask Lily something she already told you (she gave the Ti and Familia breakdown: 1920 + 2504 = 4424 with VAT 7%, so the lines include VAT). Work it out and say it.
+- Every BOH action she may need must be a button on the web, not only a typed command like the LINE group.
 - BOH web is her main channel. The private BOH LINE group is secondary. Anything built for LINE needs a web way to do it too.
 - BOH pages: very little text, detail one tap away, same kind of item in one box, compact on a phone.
 
