@@ -87,9 +87,11 @@ function drawProfit(months) {
   ;
   // These two lines sit under the table, not in it. As table rows their long text stretched the Month and Borrowed columns.
   const foot = $('profitFoot');
+  const fromOct = months.filter((m) => String(m.key) >= '2026-10');
+  const sinceOct = fromOct.reduce((a, m) => a + (m.margin || 0) - (m.borrowed || 0), 0);
   if (foot) {
     foot.innerHTML = `<div class="footrow"><span class="footlabel">Left in the bank, after money taken out</span><span class="footedit"><input id="bankAmt" inputmode="decimal" value="${commas(BANK.amount)}" aria-label="Left in the bank" /> <span class="footas">as at</span> <input id="bankDate" value="${esc(BANK.asOf)}" placeholder="DD/MM/YYYY" aria-label="Date" /> <button class="borrowsave" id="bankSave">Save</button></span><b class="${BANK.amount < 0 ? 'neg' : 'pos'}">${baht(BANK.amount)}</b></div>`
-      + `<div class="footrow" title="Total monthly net profit less everything borrowed (taken out) so far"><span class="footlabel">Net profit not yet taken out (net profit less borrowed)</span><b class="${total.margin - total.borrowed < 0 ? 'neg' : 'pos'}">${baht(total.margin - total.borrowed)}</b></div>`;
+      + `<div class="footrow" title="Net profit from 10/2026 on, less what was borrowed from 10/2026 on. Everything before October is history and stays out."><span class="footlabel">Net profit not yet taken out (from 10/2026)</span><b class="${sinceOct < 0 ? 'neg' : 'pos'}">${baht(sinceOct)}</b></div>`;
   }
   wireBorrowed(t);
   const bs = $('bankSave');
