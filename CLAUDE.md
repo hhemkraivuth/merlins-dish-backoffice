@@ -14,6 +14,11 @@ Read this first. It holds the rules every session on this repo needs, so nobody 
 - BOH web is her main channel. The private BOH LINE group is secondary. Anything built for LINE needs a web way to do it too.
 - BOH pages: very little text, detail one tap away, same kind of item in one box, compact on a phone.
 
+## Numbers rule (Lily, 02/12/2026, tired of this)
+- Anything the 16:05 Grab task saves (orders, Grab Day Totals incl. the advertising fee) MUST flow into the Numbers page on its own. Never rely on a typed Grab Ads figure when the daily totals carry it. When something new gets saved by a task or typed by Lily, check the Numbers page reads it, and prove it with a real month before saying done.
+- The bank line on Numbers is statement balance (after money taken out) plus Grab payouts and LINE sales after it. Lily's direct sales count as money in. Rider fees are paid on her own card, so they are money to take out from 11/2026.
+- Numbers start at October 2026. Everything before is history from Merlin's numbers.
+
 ## The repo
 - Node and Express, deployed on Railway. Repo: hhemkraivuth/merlins-dish-backoffice (main). Data lives in Google Sheets through a service account.
 - Tests: `node --test` from the repo root (563 passing on 28/11/2026). After any scripted edit of a `public/*.js` page file run `node --check public/<file>.js`. A syntax error once froze the Content Plan page.

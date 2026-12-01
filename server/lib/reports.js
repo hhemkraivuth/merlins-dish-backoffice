@@ -159,7 +159,8 @@ function summarise(ledger, cookBatches, purchases, type = 'week', { through = nu
       rdCost: r2(p.rd.cost), rdBatches: p.rd.batches, rdPortions: p.rd.portions,
       // Everything Lily paid out of her own pocket this period and must be reimbursed: ingredient receipts, overheads (pots, bags, knives) and Meta ads,
       // less anything paid straight from the Merlin's account (the Wallet Paid tab).
-      moneyToTakeOut: r2(p.purchases + p.overheads + p.ads + p.rdShop - p.walletPaid),
+      // From 11/2026 the rider fee Lily pays on her own card is reimbursed too (October was settled without it).
+      moneyToTakeOut: r2(p.purchases + p.overheads + p.ads + p.rdShop - p.walletPaid + (p.from.getTime() >= Date.UTC(2026, 10, 1) ? p.line.rider : 0)),
       missingCosts: [...p.line.missing].map(([n, q]) => `${n} x${q}`),
       flags: [...p.flags],
     };
