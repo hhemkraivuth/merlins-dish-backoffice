@@ -8,6 +8,7 @@ const { parseDate, formatDMY, daysBetween, bangkokToday } = require('./dates');
 
 const RESULT_KEY = 'audit_latest';
 const IGNORE_KEY = 'audit_ignored';
+const SHOTS_KEY = 'audit_shots'; // DD/MM/YYYY -> time the day's screenshots reached Drive
 const NOORD_KEY = 'audit_noorders'; // 'LINE|2026-11-17': the shop was open and that channel simply had no orders
 const FOOD_COST_LIMIT = 0.4;
 // Lily pulls the bank statement once a month, by the 5th of the next month, so the balance is only late after that.
@@ -242,17 +243,41 @@ async function run({ store = require('./appState') } = {}) {
   } catch (err) { /* Drive not set up here, skip */ }
   const all = runChecks({ today, ledger: d.ledger, expenseRows, stock, cookBatches: d.cookBatches, closed: d.closed, pastaCards, bank, grabTotals, meatGaps, stockGaps, drinkUnmapped, drinkItems, noOrders, strandedFiles });
   const result = { ranAt: new Date().toISOString(), findings: all };
+  try { await noteScreenshots(all, store); } catch (err) { /* Drive not reachable here, cards just stay */ }
   await store.setState(RESULT_KEY, JSON.stringify(result));
   return view(result, store);
 }
 
-// What the page shows: the stored result without what Lily has ignored.
-async function view(result, store = require('./appState')) {
+// For cards that only the 16:05 run can fix, look in Drive. When that day's screenshots are there, remember when they arrived.
+async function noteScreenshots(findings, store, { drive, peekDay, force = false } = {}) {
+  const sc = require('./screenshotCheck');
+  const days = [...new Set(findings.filter((f) => f.sync && f.sync.days && f.sync.days.length && /^(unreadable|nocust):/.test(f.id)).flatMap((f) => f.sync.days))].slice(0, 6);
+  if (!days.length) return;
+  const seen = parse(await store.getState(SHOTS_KEY), {});
+  const dr = drive || require('./driveImport').driveClient(); const peek = peekDay || sc.peekDay;
+  let changed = false;
+  for (const dmy of days) {
+    const r = await peek(dr, dmy);
+    if (r && r.count > 0) { const at = force ? new Date().toISOString() : (r.latest || seen[dmy] || new Date().toISOString()); if (seen[dmy] !== at) { seen[dmy] = at; changed = true; } }
+  }
+  if (changed) await store.setState(SHOTS_KEY, JSON.stringify(seen));
+}
+
+// A card is waiting when every day it names has screenshots in Drive and the 16:05 run after the upload has not happened yet.
+function isWaiting(f, seen, now = new Date()) {
+  const days = f.sync && f.sync.days; if (!days || !days.length || !/^(unreadable|nocust):/.test(f.id)) return false;
+  return days.every((d) => { const until = seen[d] && require('./screenshotCheck').waitsUntil(seen[d]); return until && now < until; });
+}
+
+// What the page shows: the stored result without what Lily has ignored, and without cards that are just waiting for the 16:05 run.
+async function view(result, store = require('./appState'), now = new Date()) {
   const res = result || parse(await store.getState(RESULT_KEY), null);
   if (!res) return { ranAt: null, findings: [], ...summarise([]), never: true };
   const ignored = new Set(parse(await store.getState(IGNORE_KEY), []));
-  const findings = res.findings.filter((f) => !ignored.has(f.id));
-  return { ranAt: res.ranAt, findings, ignored: res.findings.length - findings.length, ...summarise(findings) };
+  const seen = parse(await store.getState(SHOTS_KEY), {});
+  const open = res.findings.filter((f) => !ignored.has(f.id));
+  const findings = open.filter((f) => !isWaiting(f, seen, now));
+  return { ranAt: res.ranAt, findings, ignored: res.findings.length - open.length, waiting: open.length - findings.length, waitingBaht: open.filter((f) => !findings.includes(f)).reduce((x, f) => x + (f.baht || 0), 0), ...summarise(findings) };
 }
 
 // days: DD/MM/YYYY list. The shop was open, that channel had no orders. Stops the Missing days check naming them again.
@@ -280,4 +305,4 @@ function sundayLine(v) {
   return `Audit: ${v.count} to review${v.baht >= 1 ? `, ${baht(v.baht)} at risk` : ''}. First up: ${top.line}`;
 }
 
-module.exports = { runChecks, run, view, ignore, noOrders, summarise, sundayLine, RESULT_KEY, IGNORE_KEY };
+module.exports = { runChecks, run, view, noteScreenshots, isWaiting, SHOTS_KEY, ignore, noOrders, summarise, sundayLine, RESULT_KEY, IGNORE_KEY };

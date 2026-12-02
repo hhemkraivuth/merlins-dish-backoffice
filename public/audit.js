@@ -9,7 +9,7 @@ function when(iso) {
 let FINDINGS = [];
 function draw(v) {
   FINDINGS = v.findings;
-  $('light').innerHTML = `<span class="dot ${v.light}"></span><div><b>${esc(v.text)}</b><span>${v.baht >= 1 ? esc(baht(v.baht)) + ' at risk. ' : ''}${v.ranAt ? 'Last checked ' + esc(when(v.ranAt)) + '.' : 'Not checked yet. Press Check now.'}${v.ignored ? ' ' + v.ignored + ' ignored.' : ''}</span></div>`;
+  $('light').innerHTML = `<span class="dot ${v.light}"></span><div><b>${esc(v.text)}</b><span>${v.baht >= 1 ? esc(baht(v.baht)) + ' at risk. ' : ''}${v.ranAt ? 'Last checked ' + esc(when(v.ranAt)) + '.' : 'Not checked yet. Press Check now.'}${v.ignored ? ' ' + v.ignored + ' ignored.' : ''}${v.waiting ? ' ' + v.waiting + ' waiting for the 16:05 run.' : ''}</span></div>`;
   $('list').innerHTML = v.findings.length ? group(v.findings) : `<div class="clear">${v.never ? '' : 'Nothing to review. The books look right.'}</div>`;
 }
 // Findings of the same kind share one box, so the list stays short. Each keeps its own text, buttons and Ignore.
