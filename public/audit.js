@@ -41,7 +41,7 @@ function find(f) {
   const bul = (f.bullets || []).length ? `<ul class="bul">${f.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
   const how = f.how ? `<div class="how">${esc(f.how)}</div>` : '';
   const chips = (f.chips || []).length ? `<div class="chips">${f.chips.map((c) => `<a href="${esc(c.href)}">${esc(c.label)}</a>`).join('')}</div>` : '';
-  const links = (f.links || []).map((l) => `<a href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('');
+  const links = (f.links || []).map((l) => `<a href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('') + (f.sync ? '<button type="button" class="primary" data-sync>Sync now</button>' : '');
   const items = (f.items || []).map((it, n) => {
     const ctl = it.kind === 'date' ? `<input type="text" inputmode="numeric" data-iv placeholder="DD/MM/YYYY"><button type="button" data-itm>Save date</button>`
       : it.kind === 'shop' ? `<input type="text" data-iv placeholder="Shop name"><button type="button" data-itm>Save shop</button>`
@@ -109,6 +109,14 @@ $('list').addEventListener('click', async (e) => {
     const msg = mt.closest('.find').querySelector('[data-msg]'); mt.disabled = true; msg.textContent = 'Taking the meat off the Stock card…';
     try { await call('/api/stock/meat-catch-up/apply', {}); draw(await call('/api/audit/run', {})); $('status').className = 'status'; $('status').textContent = 'Meat caught up.'; }
     catch (err) { msg.textContent = err.message; mt.disabled = false; }
+    return;
+  }
+  const sy = e.target.closest('[data-sync]');
+  if (sy) {
+    const card = sy.closest('.find'); const f = FINDINGS.find((x) => x.id === card.dataset.id); const msg = card.querySelector('[data-msg]');
+    sy.disabled = true; sy.textContent = 'Syncing…'; msg.textContent = '';
+    try { const out = await call('/api/audit/sync', { days: (f.sync && f.sync.days) || [] }); draw(out.audit); $('status').className = 'status'; $('status').textContent = out.message; }
+    catch (err) { msg.textContent = err.message; sy.disabled = false; sy.textContent = 'Sync now'; }
     return;
   }
   const fx = e.target.closest('[data-fix]');

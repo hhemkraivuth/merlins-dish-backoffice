@@ -50,9 +50,9 @@ function runChecks({ today = bangkokToday(), ledger = [], expenseRows = [], stoc
     const money = rows.reduce((s, r) => s + (r.type === 'Order' ? (r.moneyIn || 0) * (r.qty || 1) : 0), 0);
     const ref = `${first.channel} order ${first.orderNo || ''} on ${first.dmy.slice(0, 5)}`.replace('order  on', 'order on');
     if (noItems.length) {
-      add({ id: `unreadable:${k}`, check: 'Unreadable item', line: `${ref} has an item Grab could not read (shown as XXXXXX).`, how: shotHow(first.dmy), links: [driveLink], baht: money, action: { type: 'split', keys: noItems.map((r) => r.key), hint: 'For example: Dark Beer Stew + Tubetti' } });
+      add({ id: `unreadable:${k}`, check: 'Unreadable item', line: `${ref} has an item Grab could not read (shown as XXXXXX).`, how: shotHow(first.dmy), links: [driveLink], sync: { days: [first.dmy] }, baht: money, action: { type: 'split', keys: noItems.map((r) => r.key), hint: 'For example: Dark Beer Stew + Tubetti' } });
     } else {
-      add({ id: `nocust:${k}`, check: 'No customer name', line: `${ref} has no customer name (shown as XXXXXX).`, how: shotHow(first.dmy).replace('fills in the customer and items. Or type them in here.', 'fills in the customer. Or type the name in here.'), links: [driveLink], baht: 0, action: { type: 'customer', keys: rows.map((r) => r.key), hint: 'Customer name' } });
+      add({ id: `nocust:${k}`, check: 'No customer name', line: `${ref} has no customer name (shown as XXXXXX).`, how: shotHow(first.dmy).replace('fills in the customer and items. Or type them in here.', 'fills in the customer. Or type the name in here.'), links: [driveLink], sync: { days: [first.dmy] }, baht: 0, action: { type: 'customer', keys: rows.map((r) => r.key), hint: 'Customer name' } });
     }
   }
 
@@ -120,7 +120,7 @@ function runChecks({ today = bangkokToday(), ledger = [], expenseRows = [], stoc
       const how = ch === 'Grab'
         ? "Upload that day's Grab screenshots to Drive (Daily Screenshots, the month folder, a folder named like 15/11). The 16:05 run sends each finished day to BOH. If the file is already in the Drive Imported folder, move it back to Ready for BOH. If the shop was shut or there were simply no orders, say so below."
         : 'Press Sync LINE orders under Tools on Numbers. If the shop was open and there were simply no LINE orders, say so below.';
-      add({ id: `gap:${ch}:${gaps.join(',')}`, check: 'Missing days', line: `${ch} has no orders on ${list(gaps, 4)}.`, how, action: { type: 'close', days: closable, channel: ch, others: gapDays.filter((x) => !closable.includes(x)) }, chips: gapDays.map((x) => ({ label: x.slice(0, 5), href: `reports.html?from=${encodeURIComponent(x)}&to=${encodeURIComponent(x)}` })), links: ch === 'Grab' ? [driveLink] : [], fix: ch === 'Grab' ? undefined : 'reports.html#tools', fixLabel: ch === 'Grab' ? undefined : 'Open Numbers tools' });
+      add({ id: `gap:${ch}:${gaps.join(',')}`, check: 'Missing days', line: `${ch} has no orders on ${list(gaps, 4)}.`, how, action: { type: 'close', days: closable, channel: ch, others: gapDays.filter((x) => !closable.includes(x)) }, chips: gapDays.map((x) => ({ label: x.slice(0, 5), href: `reports.html?from=${encodeURIComponent(x)}&to=${encodeURIComponent(x)}` })), links: ch === 'Grab' ? [driveLink] : [], sync: ch === 'Grab' ? { days: [] } : undefined, fix: ch === 'Grab' ? undefined : 'reports.html#tools', fixLabel: ch === 'Grab' ? undefined : 'Open Numbers tools' });
     }
   }
 
