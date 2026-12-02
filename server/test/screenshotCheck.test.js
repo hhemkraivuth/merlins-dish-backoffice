@@ -24,3 +24,31 @@ test('syncNow reports the import and each day, and survives a Drive error', asyn
   const bad = await syncNow(['30/11/2026'], { drive: () => { throw new Error('no access'); }, importFromDrive: async () => { throw new Error('boom'); } });
   assert.match(bad, /Could not read Ready for BOH: boom/); assert.match(bad, /Could not look in Drive for 30\/11: no access/);
 });
+
+const audit = require('../lib/audit');
+const { waitsUntil } = require('../lib/screenshotCheck');
+const memStore = () => { const m = {}; return { getState: async (k) => m[k] || null, setState: async (k, v) => { m[k] = v; } }; };
+const card = { id: 'unreadable:GF-983', check: 'Unreadable item', line: 'x', baht: 320, sync: { days: ['30/11/2026'] } };
+
+test('waitsUntil is 16:05 Bangkok the same day if uploaded before it, else the next day, plus 30 minutes', () => {
+  assert.strictEqual(waitsUntil('2026-12-02T05:00:00Z').toISOString(), '2026-12-02T09:35:00.000Z');
+  assert.strictEqual(waitsUntil('2026-12-02T10:00:00Z').toISOString(), '2026-12-03T09:35:00.000Z');
+});
+test('a card with screenshots in Drive is hidden until after the next 16:05 run, then returns', async () => {
+  const store = memStore();
+  await store.setState(audit.SHOTS_KEY, JSON.stringify({ '30/11/2026': '2026-12-02T06:00:00Z' }));
+  const res = { ranAt: 'x', findings: [card, { id: 'other', check: 'Margin', line: 'y', baht: 1 }] };
+  const before = await audit.view(res, store, new Date('2026-12-02T06:30:00Z'));
+  assert.strictEqual(before.count, 1); assert.strictEqual(before.waiting, 1); assert.strictEqual(before.waitingBaht, 320);
+  const after = await audit.view(res, store, new Date('2026-12-02T09:40:00Z'));
+  assert.strictEqual(after.count, 2); assert.strictEqual(after.waiting, 0);
+});
+test('noteScreenshots records the upload time, and force uses now', async () => {
+  const store = memStore();
+  await audit.noteScreenshots([card], store, { drive: {}, peekDay: async () => ({ count: 12, latest: '2026-11-30T10:00:00Z' }) });
+  assert.strictEqual(JSON.parse(await store.getState(audit.SHOTS_KEY))['30/11/2026'], '2026-11-30T10:00:00Z');
+  await audit.noteScreenshots([card], store, { drive: {}, peekDay: async () => ({ count: 12, latest: '2026-11-30T10:00:00Z' }), force: true });
+  assert.ok(JSON.parse(await store.getState(audit.SHOTS_KEY))['30/11/2026'] > '2026-12-01');
+  const none = memStore(); await audit.noteScreenshots([card], none, { drive: {}, peekDay: async () => ({ count: 0, latest: null }) });
+  assert.strictEqual(await none.getState(audit.SHOTS_KEY), null);
+});

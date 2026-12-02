@@ -16,20 +16,33 @@ const isMonthFolder = (name, m) => String(name || '').trim().toLowerCase().start
 async function children(drive, parentId) {
   const res = await drive.files.list({
     q: `'${parentId}' in parents and trashed = false`,
-    fields: 'files(id, name, mimeType)', pageSize: 200, supportsAllDrives: true, includeItemsFromAllDrives: true,
+    fields: 'files(id, name, mimeType, createdTime)', pageSize: 200, supportsAllDrives: true, includeItemsFromAllDrives: true,
   });
   return res.data.files || [];
 }
 
-// Count of picture files in that day's folder, or null when the folder is not there yet.
-async function countDay(drive, dmy, root = SCREENSHOTS_ROOT) {
+// What is in that day's folder: { count, latest } (latest = newest upload time, ISO), or null when the folder is not there yet.
+async function peekDay(drive, dmy, root = SCREENSHOTS_ROOT) {
   const p = parts(dmy); if (!p) return null;
   const top = await children(drive, root);
   const month = top.find((f) => f.mimeType === FOLDER_MIME && isMonthFolder(f.name, p.m));
   if (!month) return null;
   const day = (await children(drive, month.id)).find((f) => f.mimeType === FOLDER_MIME && isDayFolder(f.name, p.d, p.m));
   if (!day) return null;
-  return (await children(drive, day.id)).filter((f) => f.mimeType !== FOLDER_MIME).length;
+  const files = (await children(drive, day.id)).filter((f) => f.mimeType !== FOLDER_MIME);
+  const times = files.map((f) => f.createdTime).filter(Boolean).sort();
+  return { count: files.length, latest: times.length ? times[times.length - 1] : null };
+}
+async function countDay(drive, dmy, root) { const r = await peekDay(drive, dmy, root); return r ? r.count : null; }
+
+// The 16:05 Bangkok run is 09:05 UTC. A card whose screenshots are in Drive waits for the first run after the upload
+// (plus 30 minutes for the import), then shows again if it is still unfixed.
+const RUN_UTC_MIN = 9 * 60 + 5; const GRACE_MIN = 30;
+function waitsUntil(uploadedIso) {
+  const t = new Date(uploadedIso); if (Number.isNaN(t.getTime())) return null;
+  const c = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), 0, RUN_UTC_MIN));
+  if (c <= t) c.setUTCDate(c.getUTCDate() + 1);
+  return new Date(c.getTime() + GRACE_MIN * 60000);
 }
 
 const dd = (dmy) => { const p = parts(dmy); return p ? `${p.d}/${p.m}` : dmy; };
@@ -53,4 +66,4 @@ async function syncNow(days = [], { drive, importFromDrive, root }) {
   return lines.join(' ');
 }
 
-module.exports = { syncNow, countDay, isDayFolder, isMonthFolder, parts };
+module.exports = { syncNow, countDay, peekDay, waitsUntil, isDayFolder, isMonthFolder, parts };
