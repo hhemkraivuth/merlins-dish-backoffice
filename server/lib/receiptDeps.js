@@ -17,6 +17,7 @@ function buildReceiptDeps() {
     loadUnits: live.loadUnits,
     loadAliases: async () => receiptAliases(await cookLog.readShorthandRows()),
     stockItems: async () => getAllStock(),
+    loadBrands: async () => { try { return JSON.parse((await appState.getState('stock_item_brands')) || '{}'); } catch (err) { return {}; } },
     createStock: async (name, qty, unit, category) => { await setStockCount(name, qty, unit, 'Receipt', category || ''); },
     adjustPacks: async (name, delta) => {
       const all = await getAllStock();
