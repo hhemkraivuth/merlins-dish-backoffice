@@ -495,6 +495,9 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
       const stock = await deps.stockItems();
       let untr = []; try { untr = deps.loadUntracked ? await deps.loadUntracked() : []; } catch (err) { /* treated as none */ }
       const skipU = new Set(untr.map(looseKey));
+      // A brand typed on a receipt (Chiangmai Winter) is the Stock item it was set on (Stout), never a new item.
+      const brandItem = new Map();
+      try { const brands = deps.loadBrands ? await deps.loadBrands() : {}; for (const si of stock) { const b = brands[normName(si.itemName)]; if (b) brandItem.set(looseKey(b), si.itemName); } } catch (err) { /* brands unreadable, names match as typed */ }
       items.forEach((it, i) => {
         if (it.pricesOnly) return;
         const countLike = it.eachWeight || /^(pieces?|pcs?|p)$/.test(it.unit) || isContainerWord(it.unit);
@@ -502,7 +505,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
         const name = matchIngredient(it.typedName, catalogue).name || it.typedName;
         if (skipU.has(looseKey(name))) return;
         const qty = countLike ? packsOf(it) : it.packCount; if (!(qty > 0)) return;
-        const m = matchStock(name, stock);
+        const m = matchStock(brandItem.get(looseKey(name)) || name, stock);
         if (m.hit) {
           if (/^(g|gm|grams?|kg|ml|l|ltr)$/i.test(String(m.hit.unit || '').trim())) return;
           stockAdd.set(i, { itemName: m.hit.itemName, qty, unit: m.hit.unit });
