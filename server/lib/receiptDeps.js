@@ -44,6 +44,7 @@ function buildReceiptDeps() {
     addLots: lots.addLots,
     loadUntracked: lots.loadUntracked,
     loadPackSizes: packs.loadPackSizes,
+    setPackSize: packs.setPackSize,
     loadPriceBook: live.loadPriceBook,
     // used by "undo receipt"
     undo: {
