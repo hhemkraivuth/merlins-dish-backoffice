@@ -23,7 +23,11 @@ const codeOf = (w) => { const k = String(w || '').toLowerCase(); return SYMBOLS[
 
 // -> { head, amount, cur } | { ambiguous: true } | null. head is the line without the money token.
 function splitForeignTail(line) {
-  const t = String(line || '').trim();
+  let t = String(line || '').trim();
+  // "46HKD ea" or "92hkd total": the word after the price is kept and put back after the baht price
+  const sm = t.match(/\s+(ea|each|total)\s*$/i);
+  const suffix = sm ? ` ${sm[1].toLowerCase()}` : '';
+  if (sm) t = t.slice(0, sm.index).trim();
   if (YEN_TAIL.test(t)) return { ambiguous: true };
   const m = t.match(TAIL);
   if (!m) return null;
@@ -32,7 +36,7 @@ function splitForeignTail(line) {
   const cur = codeOf(word);
   const head = (m[1] || '').replace(/[,\s]+$/, '').trim();
   if (!Number.isFinite(amount) || amount <= 0 || !CODES.includes(cur) || !head) return null;
-  return { head, amount, cur };
+  return suffix ? { head, amount, cur, suffix } : { head, amount, cur };
 }
 
 const KEY = (cur) => `fx_rate_${cur}`;
