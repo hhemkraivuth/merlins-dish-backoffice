@@ -43,6 +43,7 @@ function buildReceiptDeps() {
     },
     refreshBestPrices,
     addLots: lots.addLots,
+    loadLotBook: () => lots.loadLotBook(require('./dates').bangkokToday()),
     loadUntracked: lots.loadUntracked,
     loadPackSizes: packs.loadPackSizes,
     setPackSize: packs.setPackSize,
