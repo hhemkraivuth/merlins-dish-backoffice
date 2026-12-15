@@ -29,7 +29,9 @@ async function add(req, res) {
     const out = r.addItem(await load(), { name: b.name, category: b.category, shop: b.shop, usd: b.usd, cur: b.cur, amount: b.amount, thb: b.thb, paidBy: b.paidBy }, from);
     if (out.error) return res.status(400).json({ error: out.error });
     await store.set(r.KEY, JSON.stringify(out.list));
-    res.json({ ok: true, items: view(out.list) });
+    // An item first logged in an earlier month is due this month, so it is logged now, not at tomorrow's 06:00 run.
+    let ran = null; try { ran = await runMonthly(); } catch (err) { console.error('Monthly run after add failed:', err.message); }
+    res.json({ ok: true, items: view(await load()), logged: ran ? ran.logged : [] });
   } catch (err) { fail(res, err); }
 }
 
