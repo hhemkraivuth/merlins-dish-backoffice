@@ -91,3 +91,18 @@ test('msg is Ajinomoto', () => {
   assert.equal(matchIngredient('msg', ['Onion', 'Ajinomoto']).name, 'Ajinomoto');
   assert.deepEqual(matchIngredient('msg', ['Onion']), {});
 });
+
+test('a meat bought by weight becomes a bag on its Meat card, unless a count already includes it', async () => {
+  const { addBagsForPurchases } = require('../lib/bagDeduct');
+  const mk = (countedAt) => { const saved = {}; const counts = {};
+    return { saved, counts, io: {
+      loadBags: async () => ({ 'pork mince': { bags: [260], unit: 'g', batch: 0 } }),
+      saveBags: async (m) => Object.assign(saved, m),
+      stockNames: async () => new Map([['pork mince', { itemName: 'Pork mince', lastUpdated: countedAt || '2026-12-03T17:00:00Z', lastUpdatedBy: countedAt ? 'Manual' : 'Auto' }]]),
+      loadLinks: async () => ({}), setCount: async (n, c) => { counts[n] = c; },
+    } }; };
+  const a = mk(''); const lines = await addBagsForPurchases([{ name: 'Pork - minced', qty: 2910, date: new Date(Date.UTC(2026, 11, 13)) }], a.io);
+  assert.deepEqual(a.saved['pork mince'].bags, [260, 2910]); assert.equal(a.counts['Pork mince'], 3170); assert.match(lines[0], /3,170g/);
+  const b = mk('2026-12-14T05:00:00Z'); const l2 = await addBagsForPurchases([{ name: 'Pork - minced', qty: 2910, date: new Date(Date.UTC(2026, 11, 13)) }], b.io);
+  assert.deepEqual(b.saved, {}); assert.match(l2[0], /already includes/);
+});
