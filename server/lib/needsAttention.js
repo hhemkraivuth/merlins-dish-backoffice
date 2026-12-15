@@ -34,10 +34,12 @@ const looseKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9฀-๿]+
 
 // expenseRows: Date | Ingredient | Price | Unit | Cost/unit | Shop | Remarks (header first or not). stock: Stock page items.
 // ignored: array of looseKeys. untracked: condiment names counted as packs elsewhere.
+// tracked: names the app already follows without a Stock page row (anything with a receipt stock lot, a blend and its parts).
+// Wine - Red is bought as a lot and used through the Wine - Red - blend, so it is deducted every batch and is not "missing".
 // known: optional (name) => boolean. A receipt line saved with a "not matched" note is only listed while its name still does not match,
 // so fixing the matching later clears old notes without anyone editing the sheet.
-function attentionItems({ expenseRows = [], stock = [], ignored = [], untracked = [], known = null, today = bangkokToday(), days = 30 } = {}) {
-  const skip = new Set([...ignored, ...untracked.map(looseKey)]);
+function attentionItems({ expenseRows = [], stock = [], ignored = [], untracked = [], tracked = [], known = null, today = bangkokToday(), days = 30 } = {}) {
+  const skip = new Set([...ignored, ...untracked.map(looseKey), ...tracked.map(looseKey)]);
   const seen = new Map();
   expenseRows.forEach((r, i) => {
     const date = parseDate(r[0], today);
@@ -79,7 +81,13 @@ async function loadAttention() {
     const catalogue = await require('./liveData').loadCatalogue();
     known = (n) => Boolean(matchIngredient(n, catalogue).name);
   } catch (err) { /* without the list the old notes are trusted */ }
-  const items = attentionItems({ expenseRows, stock, ignored, untracked, known });
+  let tracked = [];
+  try {
+    const book = await require('./ingredientLots').loadLotBook(bangkokToday());
+    const blends = await require('./blends').loadBlends();
+    tracked = [...[...book.lots.values()].map((l) => (l[0] || {}).name), ...[...blends.values()].flatMap((b) => [b.name, ...b.parts.map((p) => p.name)])].filter(Boolean);
+  } catch (err) { console.error('Lot check failed:', err.message); }
+  const items = attentionItems({ expenseRows, stock, ignored, untracked, tracked, known });
   try {
     const svc = require('./ledgerService'); const { LEDGER_TAB, ledgerObjects } = require('./ledger');
     items.unshift(...soldWithoutCost({ ledger: await svc.withPastaCosts(ledgerObjects(await svc.readOrEmpty(LEDGER_TAB))), ignored }));
