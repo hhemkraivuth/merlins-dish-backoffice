@@ -13,3 +13,11 @@ test('best prices are grouped by category, not shop, with the cheapest kept and 
   assert.equal(p.best.perBig, 105); assert.equal(p.best.perBigUnit, 'kg'); assert.equal(p.best.shop, 'Makro'); assert.equal(p.dearer, 23.81);
   assert.equal(out[1].items[0].dearer, 0);
 });
+
+test('a hidden item leaves its category and is listed as hidden', () => {
+  const e = (c) => ({ price: 1, unitText: '1pcs', cost: c, shop: 'Makro', date: new Date('2026-10-01'), remarks: '' });
+  const book = { best: () => [{ name: 'Old item', best: e(1), latest: e(1) }, { name: 'Keep', best: e(2), latest: e(2) }] };
+  const out = buildBestPriceList(book, {}, () => '', ['Ingredients'], ['old item']);
+  assert.deepEqual(out[0].items.map((i) => i.name), ['Keep']);
+  assert.deepEqual(out.hidden, ['Old item']);
+});
