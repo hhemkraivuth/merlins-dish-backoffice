@@ -571,6 +571,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   const notTracked = [];
   const packJobs = [];
   const packLines = [];
+  const meatBagLines = [];
   if (deps.addLots) {
     let untracked = [];
     try { untracked = deps.loadUntracked ? await deps.loadUntracked() : []; } catch (err) { /* treated as none */ }
@@ -596,6 +597,11 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
         } catch (err) { flags.push(`Pack count for ${job.name} could not be updated (${err.message}).`); }
       }
     }
+    // Meat bought by weight also becomes a bag on its Meat card, so the card and the cook check see it.
+    if (deps.addMeatBags && !deps.skipStock) {
+      try { const lines = await deps.addMeatBags(toAdd.filter((x) => x.unit === 'g').map((x) => ({ name: x.name, qty: x.qty, date: x.date }))); meatBagLines.push(...lines); }
+      catch (err) { flags.push(`The Meat card bags could not be updated (${err.message}). Set them on the Stock page.`); }
+    }
     try { await deps.addLots(toAdd); }
     catch (err) { lotLines.length = 0; flags.push(`The receipt is in the Expense Log, but the stock lots could not be added (${err.message}).`); }
   }
@@ -618,6 +624,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   else if (notTracked.length) replies.push(`Not stock tracked (condiments): ${notTracked.join(', ')}.`);
   if (unmatched.length) replies.push(`Not matched to a known ingredient, so cost lookups will skip these until the name matches the Price Tracker:\n${unmatched.slice(0, 8).map((u) => `• ${u}`).join('\n')}`);
   if (packLinesEarly.length) replies.push(packLinesEarly.join('\n'));
+  if (meatBagLines.length) replies.push(`Meat cards:\n${meatBagLines.map((l) => `• ${l}`).join('\n')}`);
   if (packLines.length) replies.push(`Unopened packs:\n${packLines.map((l) => `• ${l}`).join('\n')}`);
   const spelled = items.filter((it) => it.spelled);
   if (spelled.length) replies.push(`I corrected the spelling:\n${spelled.map((it) => `• ${it.spelled}`).join('\n')}\nIf one is wrong, tell me and I will fix the row.`);

@@ -28,6 +28,7 @@ function buildReceiptDeps() {
       await setStockCount(item.itemName, now, item.unit, 'Receipt');
       return { found: true, now };
     },
+    addMeatBags: (buys) => require('./bagDeduct').addBagsForPurchases(buys),
     extractReceipt: extractReceiptWithCatalogue,
     appendExpenseRows: async (rows) => { await appendRows('Expense Log', rows); live.invalidate(); },
     appendOverheads: async (rows) => { const o = require('./overheads'); await cookLog.ensureTab(o.TAB, o.HEADERS); await appendRows(o.TAB, rows); },

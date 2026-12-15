@@ -253,6 +253,36 @@ async function migratePieceCards(io = realIo()) {
   return changed;
 }
 
+// A meat bought on a receipt (grams) becomes a new bag on its Meat card, so the card and the cook check see it.
+// Your count wins: a card counted on or after the purchase date already includes it, so that purchase is skipped and reported.
+// buys: [{ name, qty (g), date }]. Returns report lines.
+async function addBagsForPurchases(buys, io = realIo()) {
+  const out = [];
+  const items = await bagItems(io);
+  if (!items.length || !(buys || []).length) return out;
+  const links = await io.loadLinks();
+  const map = await io.loadBags();
+  let changed = false;
+  for (const b of buys) {
+    if (!(b.qty > 0)) continue;
+    const need = { key: normName(b.name), name: b.name };
+    const { assign } = linkStock([need], items.map((i) => ({ key: i.key, name: i.name })), { links });
+    const card = items.find((i) => assign.get(i.key) === need.key);
+    if (!card || /^(pcs?|pieces?)$/i.test(String(card.unit || ''))) continue;
+    const counted = card.countedAt ? bangkokDay(card.countedAt) : '';
+    if (counted && b.date && counted >= isoDay(b.date)) { out.push(`${card.name}: your count on ${counted.split('-').reverse().join('/')} already includes this buy, so no bag was added.`); continue; }
+    card.bags.push(Math.round(b.qty));
+    map[card.key] = { ...map[card.key], bags: card.bags.slice() };
+    changed = true;
+    out.push(`${card.name}: +${g(b.qty)} as a new bag, now ${g(card.bags.reduce((a, x) => a + x, 0))}.`);
+  }
+  if (changed) {
+    await io.saveBags(map);
+    for (const it of items) { const m = map[it.key]; if (m) await io.setCount(it.name, (m.bags || []).reduce((a, x) => a + x, 0), m.unit || 'g'); }
+  }
+  return out;
+}
+
 function realIo() {
   const appState = require('./appState');
   const sc = require('./stockCounts');
@@ -270,4 +300,4 @@ function realIo() {
   };
 }
 
-module.exports = { inHand, migratePieceCards, precheck, loggedBatches, bagItems, catchUpPreview, catchUpApply, processCatchUp, planBagUse, reportLines, deductForBatch, restoreForBatch, takeBags, USAGE_KEY };
+module.exports = { addBagsForPurchases, inHand, migratePieceCards, precheck, loggedBatches, bagItems, catchUpPreview, catchUpApply, processCatchUp, planBagUse, reportLines, deductForBatch, restoreForBatch, takeBags, USAGE_KEY };
