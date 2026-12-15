@@ -85,3 +85,9 @@ test('"ea" and "total" after a foreign price are kept: 2 packs at 46HKD each is 
   const it = parseTypedReceipt('11/12\nPasta heart, 500g, 2pcs, 46HKD ea', utc(2026, 12, 15), { fx: () => ({ rate: 5, rateDate: 'x', source: 'that day' }) }).items[0];
   assert.equal(it.price, 460);
 });
+
+test('msg is Ajinomoto', () => {
+  const { matchIngredient } = require('../lib/typedReceipt');
+  assert.equal(matchIngredient('msg', ['Onion', 'Ajinomoto']).name, 'Ajinomoto');
+  assert.deepEqual(matchIngredient('msg', ['Onion']), {});
+});
