@@ -192,12 +192,12 @@ function parseTypedReceipt(text, today, opts = {}) {
     let fxNote = '';
     const f = splitForeignTail(line);
     if (f && f.ambiguous) { problems.push(`"${line}": a yen sign could be yen or yuan. Type the code instead, like 500jpy or 500cny`); return true; }
-    if (f && matchItem(`${f.head} 1thb`)) {
+    if (f && matchItem(`${f.head} 1thb${f.suffix || ''}`)) {
       const day = currentDate || today;
       const info = opts.fx ? opts.fx(f.cur, day) : null;
       if (!info) { problems.push(`Couldn't get the ${f.cur} rate for "${line}", so it was not logged. Send it again in a few minutes, or type the baht price`); return true; }
       fxNote = fxNoteText(f.cur, f.amount, info);
-      line = `${f.head} ${toBaht(f.amount, info.rate)}thb`;
+      line = `${f.head} ${toBaht(f.amount, info.rate)}thb${f.suffix || ''}`;
     }
     const it = matchItem(line);
     if (!it) return false;
@@ -307,7 +307,7 @@ function parseTypedReceipt(text, today, opts = {}) {
 function looksLikeTypedReceipt(text) {
   return String(text || '').split(/\r?\n/).some((l) => {
     const t = l.trim();
-    const seems = (x) => { if (matchItem(x)) return true; const f = splitForeignTail(x); return !!(f && !f.ambiguous && matchItem(`${f.head} 1thb`)); };
+    const seems = (x) => { if (matchItem(x)) return true; const f = splitForeignTail(x); return !!(f && !f.ambiguous && matchItem(`${f.head} 1thb${f.suffix || ''}`)); };
     if (seems(t)) return true;
     const sp = t.search(/\s/);
     return sp > 0 && DATE_LINE.test(t.slice(0, sp)) && seems(t.slice(sp).trim());
@@ -323,7 +323,7 @@ function foreignNeeds(text, today) {
     const sp = line.search(/\s/);
     if (sp > 0 && DATE_LINE.test(line.slice(0, sp))) { const d = parseDate(line.slice(0, sp), today); if (d) day = d; line = line.slice(sp).trim(); }
     const f = splitForeignTail(line);
-    if (f && !f.ambiguous && matchItem(`${f.head} 1thb`)) out.push({ cur: f.cur, date: day || today });
+    if (f && !f.ambiguous && matchItem(`${f.head} 1thb${f.suffix || ''}`)) out.push({ cur: f.cur, date: day || today });
   }
   return out;
 }

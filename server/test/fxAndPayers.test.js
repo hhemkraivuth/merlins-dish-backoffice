@@ -79,3 +79,9 @@ test('reimbursement: Kay is owed her part, Merlin pocket comes off, Lily gets th
   assert.equal(m.moneyToTakeOut, 1400);
   assert.deepEqual(m.reimburse, { kay: 300, lily: 1100, merlin: 200 });
 });
+
+test('"ea" and "total" after a foreign price are kept: 2 packs at 46HKD each is 92HKD', () => {
+  assert.equal(fx.splitForeignTail('Pasta heart, 500g, 2pcs, 46HKD ea').suffix, ' ea');
+  const it = parseTypedReceipt('11/12\nPasta heart, 500g, 2pcs, 46HKD ea', utc(2026, 12, 15), { fx: () => ({ rate: 5, rateDate: 'x', source: 'that day' }) }).items[0];
+  assert.equal(it.price, 460);
+});
