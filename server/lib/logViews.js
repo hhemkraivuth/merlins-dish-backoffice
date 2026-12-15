@@ -46,7 +46,7 @@ function receiptItems(expenseRows = [], overheadRows = []) {
     if (isHeader(r, i)) return;
     const date = parseDate(r[0]); const price = num(r[2]);
     if (!date || price === null) return;
-    out.push({ ref: { t: 'E', i, d: String(r[0] || ''), n: String(r[1] || ''), p: String(r[2] || '') }, date, type: 'Ingredient', item: withBrand(String(r[1] || '').trim(), String(r[6] || '')), qty: String(r[3] || '').trim(), price, perUnit: num(r[4]), shop: String(r[5] || '').trim(), remarks: String(r[6] || '').trim(), category: '' });
+    out.push({ ref: { t: 'E', i, d: String(r[0] || ''), n: String(r[1] || ''), p: String(r[2] || '') }, paidBy: require('./payers').payerOf(r[7]), date, type: 'Ingredient', item: withBrand(String(r[1] || '').trim(), String(r[6] || '')), qty: String(r[3] || '').trim(), price, perUnit: num(r[4]), shop: String(r[5] || '').trim(), remarks: String(r[6] || '').trim(), category: '' });
   });
   overheadRows.forEach((r, i) => {
     if (isHeader(r, i)) return;
@@ -56,7 +56,7 @@ function receiptItems(expenseRows = [], overheadRows = []) {
     // R&D buys carry a How many: from the Qty note on the row, or, for older rows, read off the end of the name ("lamb shank 794g").
     let item = String(r[1] || '').trim(); let qty = '';
     if (rd) { const note = String(r[5] || '').match(/Qty\s+([^\s;]+)/); if (note) qty = note[1]; else { const q = splitQty(item); item = q.name; qty = q.qty; } }
-    out.push({ ref: { t: 'O', i, d: String(r[0] || ''), n: String(r[1] || ''), p: String(r[3] || '') }, date, type: isAds(r[2]) ? 'Ads' : rd ? 'R&D' : 'Overhead', item, qty, price, perUnit: null, shop: String(r[4] || '').trim(), remarks: String(r[5] || '').trim(), category: String(r[2] || '').trim() });
+    out.push({ ref: { t: 'O', i, d: String(r[0] || ''), n: String(r[1] || ''), p: String(r[3] || '') }, paidBy: require('./payers').payerOf(r[6]), date, type: isAds(r[2]) ? 'Ads' : rd ? 'R&D' : 'Overhead', item, qty, price, perUnit: null, shop: String(r[4] || '').trim(), remarks: String(r[5] || '').trim(), category: String(r[2] || '').trim() });
   });
   // Date, then the order they were logged in
   return out.map((x, n) => ({ ...x, n })).sort((a, b) => a.date - b.date || a.n - b.n);
@@ -73,17 +73,19 @@ function buildReceiptLog({ expenseRows, overheadRows, month, today }) {
   return {
     month: key, label: key === 'all' ? 'All months' : monthLabel(key),
     months: monthsOf(all, today),
+    // What each person paid this month, so the reimbursement is one glance. Ads and everything else count, blank is Lily.
+    paidTotals: ['Lily', 'Kay', "Merlin's pocket"].map((who) => ({ who, amount: r2(mine.filter((x) => x.paidBy === who).reduce((s, x) => s + x.price, 0)) })),
     totals: { ingredients: sum('Ingredient'), overheads: sum('Overhead'), rd: sum('R&D'), ads: sum('Ads'), all: r2(mine.reduce((s, x) => s + x.price, 0)), lines: mine.length },
     byShop: [...shops].map(([shop, amount]) => ({ shop, amount: r2(amount) })).sort((a, b) => b.amount - a.amount),
-    rows: mine.map((x) => ({ ref: x.ref, date: formatDMY(x.date), type: x.type, item: x.item, qty: x.qty, price: x.price, perUnit: x.perUnit, shop: x.shop, remarks: x.remarks, category: x.category })),
+    rows: mine.map((x) => ({ paidBy: x.paidBy, ref: x.ref, date: formatDMY(x.date), type: x.type, item: x.item, qty: x.qty, price: x.price, perUnit: x.perUnit, shop: x.shop, remarks: x.remarks, category: x.category })),
   };
 }
 
-const RECEIPT_CSV_HEADERS = ['Date', 'Type', 'Item', 'How many (purchase unit)', 'Price paid', 'Cost per g / ml / piece', 'Shopped at', 'Category', 'Remarks'];
+const RECEIPT_CSV_HEADERS = ['Date', 'Type', 'Item', 'How many (purchase unit)', 'Price paid', 'Cost per g / ml / piece', 'Shopped at', 'Category', 'Remarks', 'Paid by'];
 // The brand typed in brackets is kept in the remarks, so the list and the Edit form show it as "Risoni (San Remo)".
 function withBrand(name, remarks) { const m = String(remarks).match(/Brand:\s*([^;]+)/i); return m && m[1].trim() ? `${name} (${m[1].trim()})` : name; }
 
-const receiptCsvRows = (log) => log.rows.map((r) => [r.date, r.type, r.item, r.qty, r.price, r.perUnit === null ? '' : r.perUnit, r.shop, r.category, r.remarks]);
+const receiptCsvRows = (log) => log.rows.map((r) => [r.date, r.type, r.item, r.qty, r.price, r.perUnit === null ? '' : r.perUnit, r.shop, r.category, r.remarks, r.paidBy]);
 // Same columns as the Price Log tab in Merlin's numbers, ingredients only, so it can be pasted straight in.
 const PRICE_LOG_HEADERS = ['Shopping Date', 'Ingredient', 'Purchase Price', 'Purchase Unit', 'Cost per Recipe Unit', 'Shopped at', 'Remarks'];
 const priceLogCsvRows = (log) => log.rows.filter((r) => r.type === 'Ingredient').map((r) => [r.date, r.item, r.price, r.qty, r.perUnit === null ? '' : r.perUnit, r.shop, r.remarks]);

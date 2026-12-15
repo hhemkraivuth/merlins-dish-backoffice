@@ -13,7 +13,7 @@
 const { parseDate, formatDMY } = require('./dates');
 
 const TAB = 'Overheads';
-const HEADERS = ['Date', 'Item', 'Category', 'Price', 'Shopped at', 'Remarks'];
+const HEADERS = ['Date', 'Item', 'Category', 'Price', 'Shopped at', 'Remarks', 'Paid by'];
 
 const DATE_LINE = /^\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?$/;
 const SHOP_LINE = /^(?:shopped\s+at|shop|store|at)\s*[:\-]?\s+(\S.*)$/i;
@@ -37,21 +37,18 @@ function splitQty(name) {
 }
 
 // "pot 7lt, 2575thb" / "paper bag 100pcs 120thb" -> { name, price } or null. The quantity stays in the name as typed.
-// US dollars: "railway 5usd" / "railway, $5" -> { name, usd: 5, price: null }. The dollar amount is the fact, the baht is worked out
-// from the rate when the item is logged. Add "monthly" ("railway 5usd, monthly") to repeat it on the 1st of every month.
-const AMT = '(\\d[\\d,]*(?:\\.\\d+)?)';
-const USD_LINE = new RegExp(`^(.+?)\\s*,?\\s*(?:(?:usd|us\\$|\\$)\\s*${AMT}|${AMT}\\s*(?:usd|us\\$|\\$|dollars?))$`, 'i');
+// Foreign money: "railway 5usd" / "railway, $5" / "lamp 80sgd" -> { name, cur, amount, price: null }. The amount in its own currency is the fact,
+// the baht is worked out from that day's rate when the item is logged. Add "monthly" ("railway 5usd, monthly") to repeat it on the 1st of every month.
 const REPEAT_TAIL = /^(.*?)[\s,]+(?:every\s+month|each\s+month|monthly|repeat(?:\s+monthly)?)\s*$/i;
+const { splitForeignTail, isAmbiguousYen } = require('./fx');
+const { paidLine } = require('./payers');
 function overheadItem(line) {
   let repeat = false;
   const rep = String(line).match(REPEAT_TAIL);
   if (rep && rep[1].trim()) { line = rep[1].trim(); repeat = true; }
-  const u = line.match(USD_LINE);
-  if (u) {
-    const usd = num(u[2] !== undefined ? u[2] : u[3]);
-    const name = u[1].replace(/[,\s]+$/, '').trim();
-    return name && Number.isFinite(usd) && usd > 0 ? { name, price: null, usd, repeat } : null;
-  }
+  const f = splitForeignTail(line);
+  if (f && f.ambiguous) return null;
+  if (f) return { name: f.head, price: null, cur: f.cur, amount: f.amount, usd: f.cur === 'USD' ? f.amount : undefined, repeat };
   let m = line.match(/^(.+?)\s*,\s*(?:฿\s*)?(\d[\d,]*(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i);
   if (!m) m = line.match(/^(.+?)[\s]+(?:฿\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*(?:thb|baht|฿))$/i);
   if (!m) return null;
@@ -62,13 +59,15 @@ function overheadItem(line) {
 
 // Returns { found, rest, items: [{ date, name, price, shop, category }], problems, undated }.
 // rest is the message with the overhead lines and the marker lines taken out, for the ingredient reader.
-function splitOverheads(text, today) {
+function splitOverheads(text, today, defaultPayer = '') {
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const isAdsLine = (l) => { const m = l.match(ADS); return !!m && (!m[3] || !!overheadItem(l)); };
   if (!lines.some((l) => MARKER.test(l) || isAdsLine(l) || RD_MARKER.test(l))) return { found: false, rest: text, items: [], problems: [], undated: false };
   const rest = []; const items = []; const problems = [];
-  let date = null; let shop = ''; let mode = false; let category = ''; let undated = false;
+  let date = null; let shop = ''; let mode = false; let category = ''; let undated = false; let payer = defaultPayer || '';
   for (const line of lines) {
+    const pl = paidLine(line);
+    if (pl) { if (pl.who) payer = pl.who; else problems.push(`"${pl.bad}": say who paid as Lily, Kay or Merlin's pocket`); rest.push(line); continue; }
     if (DATE_LINE.test(line)) {
       const d = parseDate(line, today);
       if (d) { date = d; shop = ''; mode = false; category = ''; } else problems.push(`"${line}" doesn't look like a valid date`);
@@ -79,7 +78,7 @@ function splitOverheads(text, today) {
     const ad = isAdsLine(line) ? line.match(ADS) : null;
     if (ad) {
       const one = overheadItem(line);
-      if (one) { if (!date) undated = true; items.push({ date: date || today, name: one.name, price: one.price, usd: one.usd, repeat: one.repeat, shop, category: adsCategory(ad), ads: true }); continue; }
+      if (one) { if (!date) undated = true; items.push({ date: date || today, name: one.name, price: one.price, usd: one.usd, cur: one.cur, amount: one.amount, repeat: one.repeat, shop, category: adsCategory(ad), ads: true, paidBy: payer }); continue; }
       if (!ad[3]) { mode = true; category = adsCategory(ad); continue; }
     }
     const rd = line.match(RD_MARKER);
@@ -91,10 +90,11 @@ function splitOverheads(text, today) {
     let it = overheadItem(line);
     // In any overhead or R&D block a price on the end with no comma or thb is fine: "foil (star) 39", "lambshank 794g 277"
     if (!it) { const b = line.match(/^(.+?)\s+(\d[\d,]*(?:\.\d+)?)$/); if (b) it = { name: b[1].trim(), price: num(b[2]), repeat: false }; }
+    if (!it && isAmbiguousYen(line)) { problems.push(`"${line}": a yen sign could be yen or yuan. Type the code instead, like 500jpy or 500cny`); continue; }
     if (!it) { problems.push(`Couldn't read "${line}". Write it like: pot 7lt, 2575thb`); continue; }
     if (!date) undated = true;
     const q = isRd(category) ? splitQty(it.name) : { name: it.name, qty: '' };
-    items.push({ date: date || today, name: q.name, qty: q.qty, price: it.price, usd: it.usd, repeat: it.repeat, shop, category, ads: isAds(category) });
+    items.push({ date: date || today, name: q.name, qty: q.qty, price: it.price, usd: it.usd, cur: it.cur, amount: it.amount, repeat: it.repeat, shop, category, ads: isAds(category), paidBy: payer });
   }
   return { found: true, rest: rest.join('\n'), items, problems, undated };
 }
@@ -124,12 +124,13 @@ function matchStock(base, items) {
 function overheadRows(items, receiptId = '', via = 'Typed in LINE') {
   return items.map((it) => {
     const parts = [via];
-    if (it.usd) parts.push(`USD ${Number(it.usd).toFixed(2)} at ${it.rate}`); // the dollar amount stays on the row, the baht is that day's conversion
+    if (it.cur && it.fxNote) parts.push(it.fxNote); // the foreign amount stays on the row, the baht is that day's conversion
+    else if (it.usd) parts.push(`USD ${Number(it.usd).toFixed(2)} at ${it.rate}`);
     if (it.repeat) parts.push('Repeats monthly');
     if (it.qty) parts.push(`Qty ${it.qty}`);
     if (it.stockAdd) parts.push(`Stock +${it.stockAdd.qty} ${it.stockAdd.itemName}`);
     if (receiptId) parts.push(`Receipt ${receiptId}`);
-    return [formatDMY(it.date), it.name, it.category, it.price, it.shop, parts.join('; ')];
+    return [formatDMY(it.date), it.name, it.category, it.price, it.shop, parts.join('; '), it.paidBy || ''];
   });
 }
 
@@ -141,7 +142,7 @@ function overheadsFrom(rows) {
     const date = parseDate(r[0]);
     const amount = num(r[3]);
     if (!date || !Number.isFinite(amount)) return;
-    out.push({ date, name: String(r[1] || '').trim(), amount, kind: isAds(r[2]) ? 'ads' : isRd(r[2]) ? 'rdshop' : 'overhead' });
+    out.push({ date, name: String(r[1] || '').trim(), amount, kind: isAds(r[2]) ? 'ads' : isRd(r[2]) ? 'rdshop' : 'overhead', paidBy: require('./payers').payerOf(r[6]) });
   });
   return out;
 }

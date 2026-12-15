@@ -89,7 +89,7 @@ function summarise(ledger, cookBatches, purchases, type = 'week', { through = nu
         grab: { orders: new Set(), gross: 0, discount: 0, commission: 0, marketing: 0, otherFees: 0, recipeCost: 0 },
         line: { orders: new Set(), gross: 0, discount: 0, delivery: 0, rider: 0, estCost: 0, missing: new Map() },
         cook: { batches: 0, portions: 0, cost: 0 },
-        purchases: 0, overheads: 0, ads: 0, rdShop: 0, walletPaid: 0, rd: { batches: 0, portions: 0, cost: 0 }, flags: new Set(),
+        purchases: 0, overheads: 0, ads: 0, rdShop: 0, walletPaid: 0, paidKay: 0, paidMerlin: 0, rd: { batches: 0, portions: 0, cost: 0 }, flags: new Set(),
       });
     }
     return periods.get(p.key);
@@ -125,7 +125,10 @@ function summarise(ledger, cookBatches, purchases, type = 'week', { through = nu
     const p = get(b.date);
     p.cook.batches += 1; p.cook.portions += b.portions || 0; p.cook.cost += b.cost || 0;
   }
-  for (const x of purchases) { if (x.kind === 'rd') { const q = get(x.date).rd; q.batches += 1; q.portions += x.portions || 0; q.cost += x.amount || 0; } else if (x.kind === 'walletpaid') get(x.date).walletPaid += x.amount || 0; else if (x.kind === 'grabads') get(x.date).grab.otherFees += x.amount || 0; else if (x.kind === 'overhead') get(x.date).overheads += x.amount || 0; else if (x.kind === 'rdshop') get(x.date).rdShop += x.amount || 0; else if (x.kind === 'ads') get(x.date).ads += x.amount || 0; else get(x.date).purchases += x.amount || 0; }
+  for (const x of purchases) {
+    // Who paid: blank is Lily. Kay's money is owed back to Kay, and Merlin's pocket needs no reimbursing at all.
+    if (x.paidBy && !['rd', 'walletpaid', 'grabads'].includes(x.kind)) { const q = get(x.date); if (x.paidBy === 'Kay') q.paidKay += x.amount || 0; else if (x.paidBy === "Merlin's pocket") q.paidMerlin += x.amount || 0; }
+    if (x.kind === 'rd') { const q = get(x.date).rd; q.batches += 1; q.portions += x.portions || 0; q.cost += x.amount || 0; } else if (x.kind === 'walletpaid') get(x.date).walletPaid += x.amount || 0; else if (x.kind === 'grabads') get(x.date).grab.otherFees += x.amount || 0; else if (x.kind === 'overhead') get(x.date).overheads += x.amount || 0; else if (x.kind === 'rdshop') get(x.date).rdShop += x.amount || 0; else if (x.kind === 'ads') get(x.date).ads += x.amount || 0; else get(x.date).purchases += x.amount || 0; }
 
   // Every day (or week, or month) between the first and the last one appears, even with nothing in it, so no date is skipped.
   // "through" (usually today) extends the end, so quiet days since the last order show too.
@@ -160,7 +163,9 @@ function summarise(ledger, cookBatches, purchases, type = 'week', { through = nu
       // Everything Lily paid out of her own pocket this period and must be reimbursed: ingredient receipts, overheads (pots, bags, knives) and Meta ads,
       // less anything paid straight from the Merlin's account (the Wallet Paid tab).
       // From 11/2026 the rider fee Lily pays on her own card is reimbursed too (October was settled without it).
-      moneyToTakeOut: r2(p.purchases + p.overheads + p.ads + p.rdShop - p.walletPaid + (p.from.getTime() >= Date.UTC(2026, 10, 1) ? p.line.rider : 0)),
+      moneyToTakeOut: r2(p.purchases + p.overheads + p.ads + p.rdShop - p.walletPaid - p.paidMerlin + (p.from.getTime() >= Date.UTC(2026, 10, 1) ? p.line.rider : 0)),
+      // Of the money to take out: what goes back to Kay, and what goes back to Lily. Merlin's pocket is already out of both.
+      reimburse: { kay: r2(p.paidKay), lily: r2(p.purchases + p.overheads + p.ads + p.rdShop - p.walletPaid - p.paidMerlin - p.paidKay + (p.from.getTime() >= Date.UTC(2026, 10, 1) ? p.line.rider : 0)), merlin: r2(p.paidMerlin) },
       missingCosts: [...p.line.missing].map(([n, q]) => `${n} x${q}`),
       flags: [...p.flags],
     };

@@ -250,7 +250,7 @@ function cookBatchesFrom(logRows, sizeRows) {
   return out;
 }
 function purchasesFrom(rows) {
-  return (rows || []).slice(1).map((r) => ({ date: parseDate(r[0]), name: String(r[1] || '').trim(), amount: num(r[2]), unitCost: num(r[4]) })).filter((x) => x.date);
+  return (rows || []).slice(1).map((r) => ({ date: parseDate(r[0]), name: String(r[1] || '').trim(), amount: num(r[2]), unitCost: num(r[4]), paidBy: require('./payers').payerOf(r[7]) })).filter((x) => x.date);
 }
 
 // Pasta cooked to order is costed from the Pasta Costs cards in BOH. A failure here never blocks the reports.
@@ -279,7 +279,7 @@ async function loadAll() {
     ingredientWaste: require('./wasteLog').ingredientWasteFrom(ingWasteRows),
     closed: require('./closedDays').closedFrom(closedRows),
     rd: require('./rdBatches').rdFrom(rdRows),
-    purchases: [...purchases.map((p) => ({ date: p.date, name: p.name, amount: p.amount || 0 })), ...overheadsFrom(overheadRows), ...grabAdsFrom(grabAdRows, grabTotalRows), ...walletPaidFrom(walletRows), ...require('./rdBatches').rdPurchases(rdRows)],
+    purchases: [...purchases.map((p) => ({ date: p.date, name: p.name, amount: p.amount || 0, paidBy: p.paidBy })), ...overheadsFrom(overheadRows), ...grabAdsFrom(grabAdRows, grabTotalRows), ...walletPaidFrom(walletRows), ...require('./rdBatches').rdPurchases(rdRows)],
     expense: purchases.map((p) => ({ date: p.date, name: p.name, unitCost: p.unitCost })),
     handoffRows: handoffs,
     lowIngredients: lowItems(lotBook, parseLevels(levelRows)).map((x) => `${x.name}: ${Math.round(x.left)}${x.unit} left`),
