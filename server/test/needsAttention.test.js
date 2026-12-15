@@ -50,3 +50,10 @@ test('an old "not matched" note is dropped once the name matches the ingredient 
   const out = attentionItems({ expenseRows: r, stock: st, known: (n) => n === 'risoni', today });
   assert.deepStrictEqual(out.map((o) => o.name), ['mystery']);
 });
+
+test('an item with a stock lot or inside a blend is tracked, so it is not listed as missing from the Stock page', () => {
+  const today = new Date('2026-12-15T05:00:00Z');
+  const rows = [['27/11/2026', 'Wine - Red', '959', '3000ml', '0.31967', 'Makro', ''], ['27/11/2026', 'Orzo', '50', '500g', '0.1', 'Makro', '']];
+  const out = attentionItems({ expenseRows: rows, stock: [{ itemName: 'Wine - Ti' }], tracked: ['Wine - Red', 'Wine - Ti'], today });
+  assert.deepEqual(out.map((o) => o.name), ['Orzo']);
+});
