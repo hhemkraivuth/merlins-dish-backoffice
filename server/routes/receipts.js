@@ -84,6 +84,8 @@ function createTyped(getDeps) {
         const done = await deps.setPackSize(m.name, size);
         return res.json({ replies: [`${m.name}: one tin, bottle or bag is now ${size} (${done}). Type the receipt line again and it will be read with that size.`] });
       }
+      // "free 1/12" then "knorr pork 6 packs of 48 pcs": free stock goes into the lots at 0 baht, never into the Expense Log
+      if (/^free\b/i.test(text)) return res.json({ replies: await require('../lib/lotService').processFree(text, bangkokToday(), deps) });
       const replies = (deps.undo && await processReceiptUndo(text, deps.undo)) || await processTypedReceipt(text, bangkokToday(), deps);
       if (!replies) {
         return res.status(400).json({ error: 'I could not find any item lines. Each line needs a quantity and a price, for example: minced pork 1000g 110thb' });

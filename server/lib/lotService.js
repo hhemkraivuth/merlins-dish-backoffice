@@ -271,4 +271,4 @@ async function processLots(text, messageDate, deps) {
   return null;
 }
 
-module.exports = { processLots, USAGE, wasteIngredient, INGREDIENT_WASTE, WASTE_TAB, WASTE_HEADERS };
+module.exports = { processFree, processLots, USAGE, wasteIngredient, INGREDIENT_WASTE, WASTE_TAB, WASTE_HEADERS };
