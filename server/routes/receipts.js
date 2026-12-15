@@ -73,6 +73,17 @@ function createTyped(getDeps) {
       const { bangkokToday } = require('../lib/dates');
       const { normalisePayer } = require('../lib/payers');
       const deps = { ...getDeps(), typedVia: 'Typed on the web', paidBy: normalisePayer(req.body && req.body.paidBy) };
+      // "size anchovies 680g" (the reply to a tin or bottle line tells her to send it) works here as well as in LINE
+      const sizeLine = /^size\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g|gm|grams?|ml|l|ltr)$/i;
+      if (sizeLine.test(text) && deps.setPackSize) {
+        const { matchIngredient } = require('../lib/typedReceipt');
+        const sz = text.match(sizeLine);
+        const m = matchIngredient(sz[1], await deps.loadCatalogue());
+        if (!m.name) return res.json({ replies: [m.ambiguous ? `Nothing changed. "${sz[1]}" could be:\n${m.ambiguous.map((n) => `• ${n}`).join('\n')}\nType the full name.` : `Nothing changed. I don't know an ingredient called "${sz[1]}".`] });
+        const size = `${sz[2].replace(',', '.')}${sz[3].toLowerCase()}`;
+        const done = await deps.setPackSize(m.name, size);
+        return res.json({ replies: [`${m.name}: one tin, bottle or bag is now ${size} (${done}). Type the receipt line again and it will be read with that size.`] });
+      }
       const replies = (deps.undo && await processReceiptUndo(text, deps.undo)) || await processTypedReceipt(text, bangkokToday(), deps);
       if (!replies) {
         return res.status(400).json({ error: 'I could not find any item lines. Each line needs a quantity and a price, for example: minced pork 1000g 110thb' });
