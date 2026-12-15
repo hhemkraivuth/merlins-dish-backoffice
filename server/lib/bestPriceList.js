@@ -19,9 +19,10 @@ function entry(e) {
 }
 
 // priceBook: from liveData.loadPriceBook(); overrides: { normName: category }; guess: stockCounts.guessCategory; categories: the allowed names
-function buildBestPriceList(priceBook, overrides = {}, guess = () => '', categories = []) {
-  const by = new Map();
+function buildBestPriceList(priceBook, overrides = {}, guess = () => '', categories = [], hidden = []) {
+  const by = new Map(); const off = new Set(hidden.map(normName)); const hiddenItems = [];
   for (const { name, best, latest } of priceBook.best()) {
+    if (off.has(normName(name))) { hiddenItems.push(name); continue; }
     const o = overrides[normName(name)];
     const cat = categories.includes(o) ? o : (guess(name) || 'Ingredients');
     if (!by.has(cat)) by.set(cat, []);
@@ -29,7 +30,9 @@ function buildBestPriceList(priceBook, overrides = {}, guess = () => '', categor
     by.get(cat).push({ name, best: b, latest: l, dearer: l.perUnit > b.perUnit * 1.005 ? r2(((l.perUnit - b.perUnit) / b.perUnit) * 100) : 0 });
   }
   const order = [...categories, ...[...by.keys()].filter((c) => !categories.includes(c))];
-  return order.filter((c) => by.has(c)).map((c) => ({ name: c, items: by.get(c).sort((a, b) => a.name.localeCompare(b.name)) }));
+  const categoriesOut = order.filter((c) => by.has(c)).map((c) => ({ name: c, items: by.get(c).sort((a, b) => a.name.localeCompare(b.name)) }));
+  Object.defineProperty(categoriesOut, 'hidden', { value: hiddenItems.sort((a, b) => a.localeCompare(b)), enumerable: false });
+  return categoriesOut;
 }
 
 module.exports = { buildBestPriceList };
