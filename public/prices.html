@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merlin's Dish — Best Prices</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="Merlin's BOH" />
+  <style>
+    .wide { max-width: 760px; }
+    .status { font-size: 14px; color: var(--muted); min-height: 20px; margin-bottom: 8px; }
+    .status.err { color: var(--flag); }
+    #find { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; background: var(--card); }
+    .cat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; padding: 4px 12px 8px; }
+    .cat > summary { font-size: 16px; font-weight: 700; cursor: pointer; padding: 8px 0; }
+    .cat > summary small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .row .n { font-weight: 600; }
+    .row small { display: block; font-size: 12px; color: var(--muted); }
+    .row .p { text-align: right; white-space: nowrap; }
+    .row .p b { font-size: 16px; }
+    .row .up { color: var(--flag); }
+    @media (max-width: 600px) { .tab-bar { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; } .tab-bar .tab-button { flex: 0 0 auto; white-space: nowrap; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-inner">
+        <a class="logo-mark" href="home.html" aria-label="Merlin's Dish, go to The Pit"><img src="logo.png?v=33" alt="Merlin's Dish" /></a>
+        <div>
+          <div class="title">Best Prices</div>
+          <div class="subtitle">Everything you have bought, by category, with the cheapest price you ever paid.</div>
+        </div>
+      </div>
+    </header>
+    <nav class="tab-bar" id="tabBar">
+      <a class="tab-button tab-link" href="commands.html">Index</a>
+      <a class="tab-button tab-link" href="home.html">Home</a>
+      <a class="tab-button tab-link" href="marketing.html">Marketing</a>
+      <a class="tab-button tab-link" href="/#receipts">Purchasing Receipts</a>
+      <a class="tab-button tab-link" href="/#stock">Stock Counts</a>
+      <a class="tab-button tab-link" href="/#batchcook">Kitchen Production</a>
+      <a class="tab-button tab-link" href="reports.html">Numbers</a>
+      <a class="tab-button tab-link" href="customers.html">Customers</a>
+      <a class="tab-button tab-link" href="analysis.html">Analysis</a>
+      <a class="tab-button tab-link active" href="prices.html">Best Prices</a>
+    </nav>
+    <main class="main wide" id="main">
+      <div class="status" id="status">Loading…</div>
+      <input id="find" type="search" placeholder="Find an item" aria-label="Find an item" />
+      <div id="cats"></div>
+    </main>
+  </div>
+  <script src="prices.js"></script>
+</body>
+</html>

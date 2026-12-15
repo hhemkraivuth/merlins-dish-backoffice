@@ -54,6 +54,7 @@ app.get('/api/shopping/plan', shoppingRoute.planJson);
 app.post('/api/shopping/retire', shoppingRoute.retire);
 app.post('/api/shopping/link', shoppingRoute.linkStockItem);
 app.get('/api/analysis', analysisRoute.analysisJson);
+app.get('/api/best-prices', require('./routes/bestPrices').listJson);
 app.get('/api/customers', require('./routes/customers').customersJson);
 app.post('/api/customers/save', require('./routes/customers').customerSave);
 app.post('/api/customers/merge', require('./routes/customers').customerMerge);
