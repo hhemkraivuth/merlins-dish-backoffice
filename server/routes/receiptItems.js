@@ -72,7 +72,9 @@ function createReceiptItems(getDeps) {
       }
       const { processTypedReceipt } = require('../lib/cookService');
       const { bangkokToday } = require('../lib/dates');
-      const deps = { ...getDeps(), typedVia: 'Edited on the web', skipStock: true };
+      const { normalisePayer, payerOf } = require('../lib/payers');
+      const was = payerOf(hit.row && hit.row[b.ref.t === 'E' ? 7 : 6]);
+      const deps = { ...getDeps(), typedVia: 'Edited on the web', skipStock: true, paidBy: normalisePayer(b.paidBy) || was };
       const replies = (await processTypedReceipt(lines.join('\n'), bangkokToday(), deps)) || [];
       const text = replies.join('\n');
       if (!/logged/i.test(text) || /Couldn't use these lines/.test(text)) {

@@ -5,7 +5,7 @@ const { parseNote, looksLikeAttempt } = require('./noteParser');
 const { costBatch } = require('./costBatch');
 const { parseDate, formatDMY, bangkokToday, bangkokNow } = require('./dates');
 const { parsePurchaseUnit, normName, looseKey } = require('./priceBook');
-const { parseTypedReceipt, looksLikeTypedReceipt, matchIngredient } = require('./typedReceipt');
+const { parseTypedReceipt, looksLikeTypedReceipt, matchIngredient, foreignNeeds } = require('./typedReceipt');
 const { guessCategory } = require('./stockCounts');
 const { splitOverheads, overheadRows, isRd, stockQty, matchStock } = require('./overheads');
 const { toBaseQty } = require('./ingredientLots');
@@ -333,19 +333,24 @@ async function processReceipt({ buffer, mime }, messageDate, deps) {
 async function processTypedReceipt(text, messageDate, deps) {
   const receiptId = newReceiptId();
   // Overhead lines (pots, bags, knives) go to their own tab. Whatever is left is read as an ingredient receipt.
-  const oh = splitOverheads(text, messageDate);
+  const oh = splitOverheads(text, messageDate, deps.paidBy);
   if (!oh.found) return processIngredientReceipt(text, messageDate, deps, receiptId);
   if (!deps.appendOverheads) return ['Overheads are not set up on this server yet.'];
   const replies = [];
-  // Dollar prices are kept as dollars. The baht is that day's conversion, written in the Remarks beside the dollar amount.
-  if (oh.items.some((it) => it.usd)) {
-    const info = deps.usdRate ? await deps.usdRate() : null;
-    if (!info) {
-      const lost = oh.items.filter((it) => it.usd).map((it) => it.name);
-      oh.items = oh.items.filter((it) => !it.usd);
-      oh.problems.push(`Couldn't get today's USD rate, so ${lost.join(', ')} was not logged. Send it again in a few minutes, or type the baht price`);
-    } else {
-      for (const it of oh.items) if (it.usd) { it.rate = info.rate; it.price = Math.round(it.usd * info.rate * 100) / 100; }
+  // Foreign money is kept in its own currency. The baht is the amount times the rate of the day on the receipt, written in the Remarks.
+  const foreign = oh.items.filter((it) => it.cur);
+  if (foreign.length) {
+    const fx = require('./fx'); const lost = [];
+    for (const it of foreign) {
+      let info = null;
+      if (deps.fxRate) info = await deps.fxRate(it.cur, it.date);
+      else if (it.cur === 'USD' && deps.usdRate) { const u = await deps.usdRate(); if (u) info = { rate: u.rate, rateDate: '', source: 'that day' }; }
+      if (!info) { lost.push(it); continue; }
+      it.rate = info.rate; it.price = fx.toBaht(it.amount, info.rate); it.fxNote = fx.note(it.cur, it.amount, info);
+    }
+    if (lost.length) {
+      oh.items = oh.items.filter((it) => !lost.includes(it));
+      oh.problems.push(`Couldn't get the ${[...new Set(lost.map((it) => it.cur))].join(', ')} rate, so ${lost.map((it) => it.name).join(', ')} was not logged. Send it again in a few minutes, or type the baht price`);
     }
   }
   // Overheads you count (foil, bags, cups) with a quantity top up the Stock page item. Nothing else touches stock.
@@ -374,13 +379,13 @@ async function processTypedReceipt(text, messageDate, deps) {
     }
     const repeats = oh.items.filter((it) => it.repeat);
     if (repeats.length && deps.addRecurring) {
-      for (const it of repeats) await deps.addRecurring({ name: it.name, category: it.category, shop: it.shop, usd: it.usd, thb: it.usd ? null : it.price }, it.date);
+      for (const it of repeats) await deps.addRecurring({ name: it.name, category: it.category, shop: it.shop, usd: it.usd, cur: it.cur, amount: it.amount, thb: it.cur ? null : it.price, paidBy: it.paidBy }, it.date);
     }
     const byDate = new Map();
     for (const it of oh.items) {
       const d = `${formatDMY(it.date)}${it.shop ? `, ${it.shop}` : ''}${it.category ? `, ${it.category}` : ''}`;
       if (!byDate.has(d)) byDate.set(d, []);
-      byDate.get(d).push(`• ${it.name}, ${baht(it.price)}`);
+      byDate.get(d).push(`• ${it.name}, ${baht(it.price)}${it.cur ? ` (${it.cur} ${Number(it.amount).toFixed(2)} at ${it.rate})` : ''}${it.paidBy && it.paidBy !== 'Lily' ? `, paid by ${it.paidBy}` : ''}`);
     }
     const adItems = oh.items.filter((it) => it.ads); const rdItems = oh.items.filter((it) => !it.ads && isRd(it.category)); const ohItems = oh.items.filter((it) => !it.ads && !isRd(it.category));
     const sum = (a) => baht(a.reduce((s, it) => s + it.price, 0));
@@ -390,7 +395,7 @@ async function processTypedReceipt(text, messageDate, deps) {
     if (adItems.length) out.push(`Ads logged: ${adItems.length} item${adItems.length === 1 ? '' : 's'}, ${sum(adItems)}. Shown in the Ads column and taken off the margin.`);
     for (const [d, lines] of byDate) { out.push(d); out.push(...lines); }
     if (oh.undated) out.push(`No date line above some items, so I used ${formatDMY(messageDate)}.`);
-    if (repeats.length) out.push(`Repeats on the 1st of every month: ${repeats.map((it) => `${it.name} ${it.usd ? `USD ${it.usd.toFixed(2)} (baht worked out each month at that day's rate)` : baht(it.price)}`).join(', ')}. Stop it on the Receipts page, under Monthly overheads.`);
+    if (repeats.length) out.push(`Repeats on the 1st of every month: ${repeats.map((it) => `${it.name} ${it.cur ? `${it.cur} ${Number(it.amount).toFixed(2)} (baht worked out each month at that day's rate)` : baht(it.price)}`).join(', ')}. Stop it on the Receipts page, under Monthly overheads.`);
     out.push(...stockNotes);
     out.push(`Receipt ${receiptId}. If this was a mistake, send: undo receipt`);
     replies.push(out.join('\n'));
@@ -411,7 +416,15 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   text = String(text || '').split(/\r?\n/).filter((l) => !/^\s*(ingredients?|food|groceries)\s*:?\s*$/i.test(l)).join('\n');
   if (!looksLikeTypedReceipt(text)) return null;
   // A line saying "prices only" logs the prices (for costing past batches) without adding stock lots.
-  const parsed = parseTypedReceipt(text, messageDate);
+  // Rates for any foreign amounts, one per currency and day, fetched before the read.
+  const rates = new Map();
+  if (deps.fxRate) {
+    for (const n of foreignNeeds(text, messageDate)) {
+      const k = `${n.cur}|${n.date.toISOString().slice(0, 10)}`;
+      if (!rates.has(k)) rates.set(k, await deps.fxRate(n.cur, n.date));
+    }
+  }
+  const parsed = parseTypedReceipt(text, messageDate, { paidBy: deps.paidBy, fx: (cur, day) => rates.get(`${cur}|${day.toISOString().slice(0, 10)}`) });
   const { problems, undated } = parsed;
   let items = parsed.items;
   if (!items.length) return [`I couldn't read any item lines.\n${problems.slice(0, 6).map((p) => `• ${p}`).join('\n')}`];
@@ -533,11 +546,12 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
       unmatched.push(m.ambiguous ? `${it.typedName} (could be ${m.ambiguous.join(' or ')})` : it.typedName);
       remarks.push(`"${it.typedName}" not matched to a known ingredient`);
     }
+    if (it.fxNote) remarks.push(it.fxNote);
     if (it.brand) remarks.push(`Brand: ${it.brand}`);
     if (it.assumed) remarks.push(it.assumed);
     if (it.assumed && it.rawLine) remarks.push(`Typed: "${it.rawLine}"`);
     if (stockAdd.has(idx)) remarks.push(`Stock +${stockAdd.get(idx).qty} ${stockAdd.get(idx).itemName}`);
-    return [formatDMY(date), m.name || it.typedName, it.price, it.purchaseUnit, it.costPerUnit, it.shop || '', remarks.join('; ')];
+    return [formatDMY(date), m.name || it.typedName, it.price, it.purchaseUnit, it.costPerUnit, it.shop || '', remarks.join('; '), it.paidBy || ''];
   });
 
   await deps.appendExpenseRows(rows);
@@ -590,7 +604,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   items.forEach((it, i) => {
     const d = `${formatDMY(it.date || messageDate)}${it.shop ? `, ${it.shop}` : ''}`;
     if (!byDate.has(d)) byDate.set(d, []);
-    byDate.get(d).push(`• ${rows[i][1]}${it.brand ? ` (${it.brand})` : ''} ${it.purchaseUnit}${it.pack ? ` (${it.pack})` : ''}, ${baht(it.price)}`);
+    byDate.get(d).push(`• ${rows[i][1]}${it.brand ? ` (${it.brand})` : ''} ${it.purchaseUnit}${it.pack ? ` (${it.pack})` : ''}, ${baht(it.price)}${it.fxNote ? ` (${it.fxNote})` : ''}${it.paidBy && it.paidBy !== 'Lily' ? `, paid by ${it.paidBy}` : ''}`);
   });
   const total = items.reduce((s, it) => s + it.price, 0);
 

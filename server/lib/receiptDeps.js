@@ -32,6 +32,8 @@ function buildReceiptDeps() {
     appendExpenseRows: async (rows) => { await appendRows('Expense Log', rows); live.invalidate(); },
     appendOverheads: async (rows) => { const o = require('./overheads'); await cookLog.ensureTab(o.TAB, o.HEADERS); await appendRows(o.TAB, rows); },
     usdRate: () => require('./usdRate').getUsdRate({ store: appStore }),
+    // the rate of the day on the receipt, for any currency: (cur, Date) -> { rate, rateDate, source } or null
+    fxRate: (cur, date) => require('./fx').getRate(cur, date, { store: appStore }),
     addRecurring: async (item, from) => {
       const r = require('./recurringOverheads');
       const out = r.addItem(r.parse(await appStore.get(r.KEY)), item, from);

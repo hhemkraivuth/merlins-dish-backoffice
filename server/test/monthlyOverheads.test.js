@@ -7,8 +7,8 @@ const { toBaht } = require('../lib/usdRate');
 const { utc, formatDMY } = require('../lib/dates');
 
 test('dollar amounts and the monthly word are read', () => {
-  assert.deepEqual(overheadItem('Railway 5usd'), { name: 'Railway', price: null, usd: 5, repeat: false });
-  assert.deepEqual(overheadItem('railway, $5 monthly'), { name: 'railway', price: null, usd: 5, repeat: true });
+  assert.deepEqual(overheadItem('Railway 5usd'), { name: 'Railway', price: null, cur: 'USD', amount: 5, usd: 5, repeat: false });
+  assert.deepEqual(overheadItem('railway, $5 monthly'), { name: 'railway', price: null, cur: 'USD', amount: 5, usd: 5, repeat: true });
   assert.deepEqual(overheadItem('freezer, 135 thb every month'), { name: 'freezer', price: 135, repeat: true });
   assert.equal(overheadItem('pot 7lt, 2575thb').repeat, false);
 });

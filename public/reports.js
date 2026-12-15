@@ -50,6 +50,8 @@ const PROFIT = [
   ['Month', (m) => m.label, true],
   ['Borrowed', (m) => (m.key ? (RAW ? (m.borrowed ?? '') : `<span class="borrowbox"><input class="borrow" data-key="${m.key}" data-saved="${m.borrowed ? Math.round(m.borrowed * 100) / 100 : ''}" inputmode="decimal" value="${m.borrowed ? commas(m.borrowed) : ''}" placeholder="0" aria-label="Borrowed in ${m.label}" /><button class="borrowsave" data-key="${m.key}" disabled>Save</button></span>`) : baht(m.borrowed))],
   ['Money to take out', (m) => (m.history ? dash() : baht(m.moneyToTakeOut))],
+  ['Pay back Lily', (m) => (m.history || !m.reimburse ? dash() : baht(m.reimburse.lily))],
+  ['Pay back Kay', (m) => (m.history || !m.reimburse ? dash() : baht(m.reimburse.kay))],
   ['Monthly net profit', (m) => baht(m.margin), false, (m) => m.margin < 0, (m) => m.margin >= 0],
   ['Total earning', (m) => baht(m.line.net + m.line.delivery + m.grab.net)],
   ['Costs (approx)', (m) => baht(m.costs !== undefined ? m.costs : m.foodCost + m.line.rider + m.overheads)],
@@ -79,6 +81,7 @@ function drawProfit(months) {
     grab: { gross: sumOf((m) => m.grab.gross), discount: sumOf((m) => m.grab.discount), commission: sumOf((m) => m.grab.commission), marketing: sumOf((m) => m.grab.marketing), otherFees: sumOf((m) => m.grab.otherFees), net: sumOf((m) => m.grab.net) },
     ads: sumOf((m) => m.ads), foodCost: sumOf((m) => m.foodCost), overheads: sumOf((m) => m.overheads), margin: sumOf((m) => m.margin),
     moneyToTakeOut: sumOf((m) => m.moneyToTakeOut || 0),
+    reimburse: { lily: sumOf((m) => (m.reimburse ? m.reimburse.lily : 0)), kay: sumOf((m) => (m.reimburse ? m.reimburse.kay : 0)) },
     borrowed: sumOf((m) => m.borrowed || 0),
     costs: sumOf((m) => (m.history ? m.costs : m.foodCost + m.line.rider + m.overheads)),
   };

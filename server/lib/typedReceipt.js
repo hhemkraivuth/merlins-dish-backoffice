@@ -18,6 +18,8 @@ const { parseDate } = require('./dates');
 const { parsePurchaseUnit } = require('./priceBook');
 const { isContainerWord } = require('./packSizes');
 
+const { splitForeignTail, toBaht, note: fxNoteText } = require('./fx');
+const { paidLine } = require('./payers');
 const DATE_LINE = /^\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?$/;
 const NUM = '(\\d+(?:[.,]\\d+)?)';
 // kg, g, ml, litres, pieces, and things counted by the container (cans, bottles, bags and so on)
@@ -174,8 +176,9 @@ const SHOP_LINE = /^(?:shopped\s+at|shop|store|at)\s*[:\-]?\s+(\S.*)$/i;
 
 // Returns { items: [{ date, shop, typedName, qty, unit, purchaseUnit, price, costPerUnit }], problems, undated }
 // undated is true when at least one item had no date line above it (the caller decides what date to use).
-function parseTypedReceipt(text, today) {
+function parseTypedReceipt(text, today, opts = {}) {
   const items = [];
+  let currentPayer = opts.paidBy || '';
   const problems = [];
   let currentDate = null;
   let currentShop = '';
@@ -185,6 +188,17 @@ function parseTypedReceipt(text, today) {
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
   function addItem(line) {
+    // Foreign money ("sauce 500g 12eur") is turned into baht at the rate of the receipt's own day. The rate was fetched before this read.
+    let fxNote = '';
+    const f = splitForeignTail(line);
+    if (f && f.ambiguous) { problems.push(`"${line}": a yen sign could be yen or yuan. Type the code instead, like 500jpy or 500cny`); return true; }
+    if (f && matchItem(`${f.head} 1thb`)) {
+      const day = currentDate || today;
+      const info = opts.fx ? opts.fx(f.cur, day) : null;
+      if (!info) { problems.push(`Couldn't get the ${f.cur} rate for "${line}", so it was not logged. Send it again in a few minutes, or type the baht price`); return true; }
+      fxNote = fxNoteText(f.cur, f.amount, info);
+      line = `${f.head} ${toBaht(f.amount, info.rate)}thb`;
+    }
     const it = matchItem(line);
     if (!it) return false;
     let name = it.name.replace(/[,\s]+$/, '').trim();
@@ -242,6 +256,8 @@ function parseTypedReceipt(text, today) {
       // Plain arithmetic on what she typed ("75 each x 4", "500g x 2") is a reading, not a guess.
       plainReading: Boolean(assumed) && Boolean(eachWeight || it.each),
       rawLine: String(line || '').trim(),
+      fxNote,
+      paidBy: currentPayer,
       brand,
       kiloGuess: Boolean(assumed) && !eachWeight && !it.each,
       eachWeight,
@@ -254,6 +270,8 @@ function parseTypedReceipt(text, today) {
   }
 
   for (const line of lines) {
+    const pl = paidLine(line);
+    if (pl) { if (pl.who) currentPayer = pl.who; else problems.push(`"${pl.bad}": say who paid as Lily, Kay or Merlin's pocket`); continue; }
     if (/^(prices only|no stock)$/i.test(line)) { pricesOnly = true; continue; }
     if (DATE_LINE.test(line)) {
       pricesOnly = false;
@@ -289,10 +307,25 @@ function parseTypedReceipt(text, today) {
 function looksLikeTypedReceipt(text) {
   return String(text || '').split(/\r?\n/).some((l) => {
     const t = l.trim();
-    if (matchItem(t)) return true;
+    const seems = (x) => { if (matchItem(x)) return true; const f = splitForeignTail(x); return !!(f && !f.ambiguous && matchItem(`${f.head} 1thb`)); };
+    if (seems(t)) return true;
     const sp = t.search(/\s/);
-    return sp > 0 && DATE_LINE.test(t.slice(0, sp)) && !!matchItem(t.slice(sp).trim());
+    return sp > 0 && DATE_LINE.test(t.slice(0, sp)) && seems(t.slice(sp).trim());
   });
 }
 
-module.exports = { parseTypedReceipt, looksLikeTypedReceipt, matchIngredient, tokens };
+// The foreign amounts in a receipt with the day each one falls on, so their rates can be fetched before the read: [{ cur, date }]
+function foreignNeeds(text, today) {
+  const out = []; let day = null;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    let line = raw.trim(); if (!line) continue;
+    if (DATE_LINE.test(line)) { const d = parseDate(line, today); if (d) day = d; continue; }
+    const sp = line.search(/\s/);
+    if (sp > 0 && DATE_LINE.test(line.slice(0, sp))) { const d = parseDate(line.slice(0, sp), today); if (d) day = d; line = line.slice(sp).trim(); }
+    const f = splitForeignTail(line);
+    if (f && !f.ambiguous && matchItem(`${f.head} 1thb`)) out.push({ cur: f.cur, date: day || today });
+  }
+  return out;
+}
+
+module.exports = { foreignNeeds, parseTypedReceipt, looksLikeTypedReceipt, matchIngredient, tokens };

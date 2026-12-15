@@ -152,7 +152,7 @@ function monthlyOverheads(box, after) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Not available');
       repeatingNow.clear(); d.items.forEach((x) => repeatingNow.set(repKey(x.name), x.id)); syncRepeatButtons();
-      const rows = d.items.length ? d.items.map((x) => `<div class="sum-row"><span><b>${escapeHtml(x.name)}</b><small>${x.usd ? `USD ${num2(x.usd)}${d.rate ? `, about ฿${num2(x.usd * d.rate)} at ${d.rate} today` : ''}` : `฿${num2(x.thb)}`}${x.category ? `, ${escapeHtml(x.category)}` : ''}</small></span><span><button type="button" data-stop-monthly="${escapeHtml(x.id)}" style="font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer">Remove</button></span></div>`).join('')
+      const rows = d.items.length ? d.items.map((x) => `<div class="sum-row"><span><b>${escapeHtml(x.name)}</b><small>${x.cur ? `${x.cur} ${num2(x.amount)}${d.rates && d.rates[x.cur] ? `, about ฿${num2(x.amount * d.rates[x.cur])} at ${d.rates[x.cur]} today` : ''}` : `฿${num2(x.thb)}`}${x.paidBy && x.paidBy !== 'Lily' ? `, paid by ${escapeHtml(x.paidBy)}` : ''}${x.category ? `, ${escapeHtml(x.category)}` : ''}</small></span><span><button type="button" data-stop-monthly="${escapeHtml(x.id)}" style="font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer">Remove</button></span></div>`).join('')
         : '<p class="note">Nothing repeats. Only things you add here are logged again each month.</p>';
       box.innerHTML = `<h2>Monthly overheads</h2><p class="note">Optional. For costs that are the same every month, like Railway or an instalment. To add one, tap Repeat monthly on its line in the list below, or type "monthly" after a line, like: railway 5usd, monthly. It is then logged by itself on the 1st. Remove stops it, lines already logged stay. A dollar price stays in dollars.</p>${rows}`;
     } catch (err) { box.innerHTML = `<h2>Monthly overheads</h2><p class="note stale">${escapeHtml(err.message)}</p>`; }
@@ -174,12 +174,12 @@ function monthlyOverheads(box, after) {
 function receiptLogTotals(log) {
   const t = log.totals;
   const bit = (n, v) => `<div><span>${n}</span><strong>${money(v)}</strong></div>`;
-  return `${bit('Total', t.all)}${bit('Ingredients', t.ingredients)}${bit('Overheads', t.overheads)}${t.rd ? bit('R&D', t.rd) : ''}${t.ads ? bit('Meta ads', t.ads) : ''}`;
+  return `${bit('Total', t.all)}${bit('Ingredients', t.ingredients)}${bit('Overheads', t.overheads)}${t.rd ? bit('R&D', t.rd) : ''}${t.ads ? bit('Meta ads', t.ads) : ''}${(log.paidTotals || []).filter((x) => x.who !== 'Lily' && x.amount).map((x) => bit(`${x.who === 'Kay' ? 'Owed to Kay' : 'Merlin\'s pocket'}`, x.amount)).join('')}`;
 }
 // Repeat button: makes an overhead repeat on the 1st of every month. A dollar price stays in dollars (read back from the Remarks).
 function repeatButton(r) {
-  const usd = String(r.remarks || '').match(/USD\s+(\d+(?:\.\d+)?)/i);
-  const data = { name: r.item, category: r.category || '', shop: r.shop || '', thb: r.price, usd: usd ? Number(usd[1]) : null, date: r.date };
+  const fxm = String(r.remarks || '').match(/\b([A-Z]{3})\s+(\d+(?:\.\d+)?)(?:\s+at\b)/);
+  const data = { name: r.item, category: r.category || '', shop: r.shop || '', thb: r.price, cur: fxm ? fxm[1] : null, amount: fxm ? Number(fxm[2]) : null, paidBy: r.paidBy || '', date: r.date };
   const on = repeatingNow.has(repKey(r.item));
   const label = on ? 'Repeating, tap to stop' : 'Repeat monthly';
   return `<button type="button" class="repeat-btn" data-state="${on ? 'on' : ''}" title="Logs this again by itself on the 1st of every month. Optional." data-repeat="${escapeHtml(JSON.stringify(data))}" style="font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;white-space:nowrap">${label}</button>`;
@@ -188,7 +188,7 @@ let receiptRowsShown = [];
 function receiptLogTable(log) {
   receiptRowsShown = log.rows;
   const shops = log.byShop.length ? `<details class="sum-more"><summary>Spend by shop</summary>${log.byShop.map((x) => `<div class="sum-row"><span>${escapeHtml(x.shop)}</span><span>${money(x.amount)}</span></div>`).join('')}</details>` : '';
-  const rows = log.rows.map((r, n) => `<tr data-rc-row="${n}"><td>${escapeHtml(dmyShort(r.date))}</td><td>${escapeHtml(r.item)}${r.type !== 'Ingredient' ? `<small>${escapeHtml(r.type)}${r.category && r.type === 'Overhead' ? ', ' + escapeHtml(r.category) : ''}</small>` : ''}</td><td>${escapeHtml(r.qty)}</td><td class="r">${num2(r.price)}</td><td>${escapeHtml(r.shop)}</td><td>${r.type === 'Ingredient' || r.type === 'R&D' ? '' : repeatButton(r)}<div style="display:flex;gap:4px;margin-top:4px"><button type="button" class="stock-count-button" data-rc-edit="${n}">Edit</button><button type="button" class="stock-count-button" data-rc-del="${n}">Delete</button></div></td></tr>`).join('');
+  const rows = log.rows.map((r, n) => `<tr data-rc-row="${n}"><td>${escapeHtml(dmyShort(r.date))}</td><td>${escapeHtml(r.item)}${r.type !== 'Ingredient' ? `<small>${escapeHtml(r.type)}${r.category && r.type === 'Overhead' ? ', ' + escapeHtml(r.category) : ''}</small>` : ''}</td><td>${escapeHtml(r.qty)}</td><td class="r">${num2(r.price)}</td><td>${escapeHtml(r.shop)}${r.paidBy && r.paidBy !== 'Lily' ? `<small>Paid by ${escapeHtml(r.paidBy)}</small>` : ''}</td><td>${r.type === 'Ingredient' || r.type === 'R&D' ? '' : repeatButton(r)}<div style="display:flex;gap:4px;margin-top:4px"><button type="button" class="stock-count-button" data-rc-edit="${n}">Edit</button><button type="button" class="stock-count-button" data-rc-del="${n}">Delete</button></div></td></tr>`).join('');
   return `${shops}<div class="log-scroll"><table class="log-table"><thead><tr><th>Date</th><th>Item</th><th>How many</th><th class="r">฿</th><th>Where</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -217,6 +217,7 @@ function renderReceipts() {
       <div class="shop-box" id="shopBox"><h2>Shopping plan</h2><div id="shopPlan"></div></div>
       <p style="margin:0 0 6px;font-size:12px;line-height:1.5;color:#777">Date line first. <code>overhead</code> or <code>r&amp;d</code> on its own line, then items (<code>pot 7lt, 2575thb</code>, <code>lambshank 794g 277</code>). Bags or packs: <code>orzo 500g 2 bags, 78 each</code>. Buy 3 get 3 free (BOGO): type every pack you got and the total you paid, <code>butter anchor 454g 6 pcs, 837</code>. <code>meta ads, 1200thb</code>. <code>ingredients</code> to go back. <code>undo receipt</code> for a mistake.</p>
       <div id="receiptDraftNote" style="display:none;margin:0 0 6px;padding:6px 10px;border-radius:8px;background:#fde8c8;font-size:13px">Not saved yet. These lines could not be read, so they are kept here. Fix them and press Log receipt. Lines that were saved are not repeated.</div>
+      <label style="display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px">Paid by <select id="receiptPaidBy" class="select" style="padding:6px 8px"><option>Lily</option><option>Kay</option><option>Merlin's pocket</option></select></label>
       <textarea id="receiptText" rows="8" placeholder="18/10&#10;minced pork 1000g 110thb&#10;onion 2kg 90thb" style="width:100%;box-sizing:border-box;padding:12px;font:inherit;border-radius:8px;border:1px solid #ccc"></textarea>
       <button class="primary-button" id="receiptSubmit" disabled>Type a receipt first</button>
       <div id="receiptResult"></div>
@@ -303,6 +304,7 @@ function renderReceipts() {
         ${isIng ? '' : typeSel}
         ${fld('Price ฿', 'price', String(r.price), 80)}
         ${fld('Where', 'shop', r.shop, 110)}
+        ${r.type === 'Ads' ? '' : `<label style="display:flex;flex-direction:column;font-size:12px;color:#777;gap:2px">Paid by<select class="select" data-f="paidBy" style="padding:6px 8px">${['Lily', 'Kay', "Merlin's pocket"].map((k) => `<option${k === (r.paidBy || 'Lily') ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`}
         <button type="button" class="stock-count-button" data-rc-save="${n}">Save</button><button type="button" class="stock-count-button" data-rc-cancel="1">Cancel</button>
         <div data-rc-msg style="flex-basis:100%;font-size:13px;color:#b3261e;white-space:pre-wrap"></div></div></td>`);
       tr.after(form);
@@ -315,7 +317,7 @@ function renderReceipts() {
       const msg = form.querySelector('[data-rc-msg]');
       saveBtn.disabled = true; msg.textContent = 'Saving…'; msg.style.color = '#777';
       try {
-        const d = await post('/api/receipts/item/edit', { ref: r.ref, date: v('date'), item: v('item'), qty: v('qty'), price: v('price'), shop: v('shop'), kind: v('kind') });
+        const d = await post('/api/receipts/item/edit', { ref: r.ref, date: v('date'), item: v('item'), qty: v('qty'), price: v('price'), shop: v('shop'), kind: v('kind'), paidBy: v('paidBy') });
         reloadSpend(); flash(`Saved ${v('item')}, ${v('price')} baht${v('shop') ? ', ' + v('shop') : ''}. ${d.text && d.text.includes('kept') ? d.text : ''}`);
       } catch (err) { saveBtn.disabled = false; msg.style.color = '#b3261e'; msg.textContent = err.message; }
     }
@@ -368,7 +370,7 @@ function renderReceipts() {
     submitBtn.textContent = 'Logging…';
     resultDiv.innerHTML = '';
     try {
-      const res = await fetch('/api/receipts/typed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: original }) });
+      const res = await fetch('/api/receipts/typed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: original, paidBy: (section.querySelector('#receiptPaidBy') || {}).value || 'Lily' }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Request failed');
       const html = data.replies.map((r) => `<div class="result-card"><pre style="white-space:pre-wrap;font:inherit;margin:0">${escapeHtml(r)}</pre></div>`).join('');
