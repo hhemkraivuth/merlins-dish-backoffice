@@ -127,6 +127,7 @@ function createCook(getDeps, getCommandDeps = () => require('./line').getDefault
         packaging: shape(SIZED.has(tab) ? r.packaging : r.packaging.filter((p) => p.qty > 0), 'Packaging'),
         utility: shape(r.utility, 'Utility'),
         catalogue: catalogueCosts,
+        cardNotes: r.cardNotes || [], cardChanges: r.cardChanges || [],
       });
     } catch (err) {
       console.error('Batch cook recipe failed:', err);

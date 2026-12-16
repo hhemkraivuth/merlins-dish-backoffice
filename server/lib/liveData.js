@@ -49,5 +49,10 @@ module.exports = {
   loadPriceBook: async () => (await fresh()).priceBook,
   loadCatalogue: async () => (await fresh()).catalogue,
   loadUnits: async () => (await fresh()).units,
-  loadRecipe: async (tab) => parseDishTab(await readLiveRange(tab, 'A1:I80')),
+  // The dish tab gives the lines and names; the recipe text (Recipes page, from the doc) gives the amounts. See docCard.js.
+  loadRecipe: async (tab) => {
+    const recipe = parseDishTab(await readLiveRange(tab, 'A1:I80'));
+    try { return await require('./docCard').overlay(tab, recipe, { units: (await fresh()).units }); }
+    catch (err) { console.error('Recipe card from the recipe text failed, tab card used:', err.message); return recipe; }
+  },
 };
