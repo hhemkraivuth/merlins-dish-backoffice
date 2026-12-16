@@ -64,3 +64,8 @@ test('nothing in the text leaves the card exactly as it was', () => {
   assert.deepStrictEqual(overlayLines(base, text('**II. Method**')).ingredients, base.ingredients);
   assert.strictEqual(parseText([]).entries.length, 0);
 });
+
+test('a dish with no tab says so in the notes', () => {
+  const r = overlayLines({ ...card([]), noTab: true }, text('* Pelati 1300g\n**II.**'));
+  assert.ok(r.cardNotes.some((n) => /no tab/i.test(n)));
+});

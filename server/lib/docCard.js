@@ -204,6 +204,7 @@ function overlayLines(recipe, dishLines, units) {
     const line = { name: e.canonical, qty: Math.round(q * 100) / 100, unit, sheetCost: null, fromText: true };
     added.set(e.canonical, line); out.ingredients.push(line); changes.push(`${line.name}: added ${line.qty}${line.unit}`);
   }
+  if (recipe.noTab) notes.push('This dish has no tab in Merlin\'s numbers, so packaging and utility are not on the card.');
   out.cardNotes = notes; out.cardChanges = changes;
   return out;
 }

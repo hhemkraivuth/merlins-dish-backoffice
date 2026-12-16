@@ -51,7 +51,13 @@ module.exports = {
   loadUnits: async () => (await fresh()).units,
   // The dish tab gives the lines and names; the recipe text (Recipes page, from the doc) gives the amounts. See docCard.js.
   loadRecipe: async (tab) => {
-    const recipe = parseDishTab(await readLiveRange(tab, 'A1:I80'));
+    let recipe;
+    try { recipe = parseDishTab(await readLiveRange(tab, 'A1:I80')); }
+    catch (err) {
+      // A dish with no tab in Merlin's numbers yet (Spicy Rosso) gets its whole card from the recipe text.
+      if (!/unable to parse range/i.test(String(err.message))) throw err;
+      recipe = { dish: tab, sellingPrice: null, ingredients: [], packaging: [], utility: [], usualYield: null, portionWeights: {}, noTab: true };
+    }
     try { return await require('./docCard').overlay(tab, recipe, { units: (await fresh()).units }); }
     catch (err) { console.error('Recipe card from the recipe text failed, tab card used:', err.message); return recipe; }
   },
