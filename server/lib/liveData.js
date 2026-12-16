@@ -57,7 +57,7 @@ module.exports = {
     let recipe;
     try { recipe = parseDishTab(await readLiveRange(SHEET_TAB[tab] || tab, 'A1:I80')); }
     catch (err) {
-      // A dish with no tab in Merlin's numbers yet (Spicy Rosso) gets its whole card from the recipe text.
+      // A dish with no tab in Merlin's numbers yet gets its whole card from the recipe text.
       if (!/unable to parse range/i.test(String(err.message))) throw err;
       recipe = { dish: tab, sellingPrice: null, ingredients: [], packaging: [], utility: [], usualYield: null, portionWeights: {}, noTab: true };
     }
