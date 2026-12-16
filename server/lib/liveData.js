@@ -12,6 +12,9 @@ const pastaSeed = require('../data/pastaSeed.json');
 // Price Tracker has no row yet. Orzo is the old name of Risoni and is left out so it stays flagged for renaming.
 const PASTA_NAMES = (pastaSeed.cards || []).flatMap((c) => c.priceNames || []).filter((n) => n && !/^orzo$/i.test(n));
 
+// BOH calls the dish Spicy Rosso; its tab in Merlin's numbers is called Bacon Pomodoro.
+const SHEET_TAB = { 'Spicy Rosso': 'Bacon Pomodoro' };
+
 let cache = { at: 0, priceBook: null, catalogue: null, units: null };
 
 // Adds the pasta names that are not in the list yet (compared ignoring capitals, so no look-alike duplicates are created).
@@ -52,7 +55,7 @@ module.exports = {
   // The dish tab gives the lines and names; the recipe text (Recipes page, from the doc) gives the amounts. See docCard.js.
   loadRecipe: async (tab) => {
     let recipe;
-    try { recipe = parseDishTab(await readLiveRange(tab, 'A1:I80')); }
+    try { recipe = parseDishTab(await readLiveRange(SHEET_TAB[tab] || tab, 'A1:I80')); }
     catch (err) {
       // A dish with no tab in Merlin's numbers yet (Spicy Rosso) gets its whole card from the recipe text.
       if (!/unable to parse range/i.test(String(err.message))) throw err;
