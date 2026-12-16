@@ -10,7 +10,7 @@
 const DEFAULT_DISH_ALIASES = {
   'Polished Pork Bolognese': ['bolo', 'bolognese', 'bolog'],
   'Noir Ragu': ['ragu', 'noir'],
-  'Tuscan Pork Braise': ['tuscan', 'tpb', 'tucan'],
+  'Tuscan Pork Braise': ['tuscan', 'tpb', 'tbp', 'tucan'],
   'Red Wine Beef Stew': ['rws', 'rsw', 'redwinestew'],
   'Dark beer Stew': ['dbs', 'darkbeerstew'],
   'Creamy Chicken Soup': ['chix', 'cs', 'chicsoup', 'chics'],

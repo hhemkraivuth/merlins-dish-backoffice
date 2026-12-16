@@ -572,6 +572,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   const packJobs = [];
   const packLines = [];
   const meatBagLines = [];
+  const effects = []; // bags and pack counts this receipt changed, saved so undo, Delete and Edit can take them back
   if (deps.addLots) {
     let untracked = [];
     try { untracked = deps.loadUntracked ? await deps.loadUntracked() : []; } catch (err) { /* treated as none */ }
@@ -589,22 +590,24 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
       lotLines.push(`${name} ${Math.round(base.qty * 100) / 100}${base.unit}`);
     });
     // Condiments are counted in unopened packs, not grams. A pack bought goes onto the count if that item is already counted.
-    if (deps.adjustPacks) {
+    if (deps.adjustPacks && !deps.skipStock) {
       for (const job of packJobs) {
         try {
           const r = await deps.adjustPacks(job.name, job.packs);
+          if (r && r.found) effects.push({ k: 'stock', name: job.name, qty: job.packs });
           packLines.push(r.found ? `${job.name} +${job.packs} (now ${r.now})` : `${job.name} is not counted yet. To start, send: stock add ${job.name}, pack, <unopened packs you have>`);
         } catch (err) { flags.push(`Pack count for ${job.name} could not be updated (${err.message}).`); }
       }
     }
     // Meat bought by weight also becomes a bag on its Meat card, so the card and the cook check see it.
     if (deps.addMeatBags && !deps.skipStock) {
-      try { const lines = await deps.addMeatBags(toAdd.filter((x) => x.unit === 'g').map((x) => ({ name: x.name, qty: x.qty, date: x.date }))); meatBagLines.push(...lines); }
+      try { const lines = await deps.addMeatBags(toAdd.filter((x) => x.unit === 'g').map((x) => ({ name: x.name, qty: x.qty, date: x.date }))); meatBagLines.push(...lines); effects.push(...(lines.applied || [])); }
       catch (err) { flags.push(`The Meat card bags could not be updated (${err.message}). Set them on the Stock page.`); }
     }
     try { await deps.addLots(toAdd); }
     catch (err) { lotLines.length = 0; flags.push(`The receipt is in the Expense Log, but the stock lots could not be added (${err.message}).`); }
   }
+  if (deps.recordEffects) { try { await deps.recordEffects(receiptId, effects); } catch (err) { flags.push(`The undo record for this receipt could not be saved (${err.message}), so "undo receipt" will not take the meat bags or packs back.`); } }
 
   const byDate = new Map();
   items.forEach((it, i) => {

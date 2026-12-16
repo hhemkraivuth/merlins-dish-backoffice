@@ -90,6 +90,8 @@ async function processFree(raw, messageDate, deps) {
   if (deps.loadPriceBook) { try { priceBook = await deps.loadPriceBook(); } catch (err) { /* valued at 0 below, and said so */ } }
   const zero = String(process.env.FREE_STOCK_VALUE || '').toLowerCase() !== 'last';   // free means ฿0 unless FREE_STOCK_VALUE=last
 
+  const freeId = require('./receiptUndo').newReceiptId();   // lets "undo free" take it all back out
+  const effects = [];
   const toAdd = []; const added = []; const unmatched = []; const condiments = []; const noSize = []; const noPrice = []; const firstLots = [];
   for (const it of items) {
     const m = matchIngredient(it.typedName, catalogue);
@@ -106,7 +108,7 @@ async function processFree(raw, messageDate, deps) {
       else { noPrice.push(m.name); how = 'no price on record, so valued at ฿0'; }
     }
     if (!book.hasLots(m.name)) firstLots.push(m.name);
-    toAdd.push({ date, name: m.name, qty: base.qty, unit: base.unit, price: Number((unitCost * base.qty).toFixed(2)), source: 'Free sample', note: 'free' });
+    toAdd.push({ date, name: m.name, qty: base.qty, unit: base.unit, price: Number((unitCost * base.qty).toFixed(2)), source: 'Free sample', note: `free ${freeId}` });
     added.push(`${m.name} ${qtyText(base.qty, base.unit)}, ${how}`);
   }
   if (toAdd.length) await deps.addLots(toAdd);
@@ -119,13 +121,22 @@ async function processFree(raw, messageDate, deps) {
         const m = require('./overheads').matchStock(a.name, stock);
         if (!m.hit || /^(g|gm|grams?|kg|ml|l|ltr)$/i.test(String(m.hit.unit || '').trim())) continue;
         const r = await deps.adjustPacks(m.hit.itemName, a.qty);
-        if (r && r.found) stockNotes.push(`Stock: ${m.hit.itemName} +${a.qty}${m.hit.unit ? ' ' + m.hit.unit : ''}, now ${r.now}.`);
+        if (r && r.found) { effects.push({ k: 'stock', name: m.hit.itemName, qty: a.qty }); stockNotes.push(`Stock: ${m.hit.itemName} +${a.qty}${m.hit.unit ? ' ' + m.hit.unit : ''}, now ${r.now}.`); }
       }
     } catch (err) { stockNotes.push(`The Stock page count was not updated (${err.message}). Set it there.`); }
   }
+  // Meat in grams also becomes a bag on its Meat card, the same as a bought receipt, so the card and the lots agree.
+  if (deps.addMeatBags && toAdd.length) {
+    try {
+      const lines = await deps.addMeatBags(toAdd.filter((x) => x.unit === 'g').map((x) => ({ name: x.name, qty: x.qty, date: x.date })));
+      effects.push(...(lines.applied || []));
+      stockNotes.push(...lines.map((l) => `Meat card: ${l}`));
+    } catch (err) { stockNotes.push(`The Meat card bags were not updated (${err.message}). Set them on the Stock page.`); }
+  }
+  if (deps.recordEffects && toAdd.length) { try { await deps.recordEffects(freeId, effects); } catch (err) { stockNotes.push(`The undo record could not be saved (${err.message}), so "undo free" will not take the stock count or bags back.`); } }
 
   const out = [];
-  if (added.length) out.push(`Free stock added (${formatDMY(date)}):\n${added.map((a) => `• ${a}`).join('\n')}\nNot in the Expense Log, so the price book is untouched. Batches that use this stock are costed at ฿0 for it.`);
+  if (added.length) out.push(`Free stock added (${formatDMY(date)}):\n${added.map((a) => `• ${a}`).join('\n')}\nNot in the Expense Log, so the price book is untouched. Batches that use this stock are costed at ฿0 for it.\nIf this was a mistake, send: undo free`);
   if (stockNotes.length) out.push(stockNotes.join('\n'));
   if (firstLots.length) out.push(`${[...new Set(firstLots)].join(', ')} had no stock lots before, so this is now the only lot. Send an "opening" count for any other stock you hold.`);
   if (noPrice.length) out.push(`No price on record for ${[...new Set(noPrice)].join(', ')}.`);

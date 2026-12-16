@@ -24,7 +24,10 @@ function defaultDeps() {
   const { extractReceiptWithCatalogue } = require('../lib/receiptVision');
   const lots = require('../lib/ingredientLots');
   const packs = require('../lib/packSizes');
+  const rd = require('../lib/receiptDeps').buildReceiptDeps();
   const lotDeps = {
+    // "free" also moves the Stock page count and the Meat cards, and records it for "undo free" (same deps as the web receipt box)
+    stockItems: rd.stockItems, adjustPacks: rd.adjustPacks, addMeatBags: rd.addMeatBags, recordEffects: rd.recordEffects,
     loadLotBook: () => lots.loadLotBook(bangkokToday()),
     saveLots: lots.saveLots,
     addLots: lots.addLots,
