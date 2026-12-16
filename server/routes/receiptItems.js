@@ -22,6 +22,7 @@ function createReceiptItems(getDeps) {
   async function removeRow(ref, row, { keepStock = false } = {}) {
     await sheets().deleteRowAt(TABS[ref.t], ref.i);
     let keptLot = '';
+    let tookBack = '';
     // An overhead that topped up the Stock page (foil, bags) takes it back off when deleted. An edit leaves stock alone.
     if (!keepStock) {
       const sm = String(row[ref.t === 'O' ? 5 : 6] || '').match(/Stock \+(\d+(?:\.\d+)?) ([^;]+)/);
@@ -29,6 +30,10 @@ function createReceiptItems(getDeps) {
     }
     if (ref.t === 'E') {
       const id = (String(row[6] || '').match(/R\d{6}-\d{6}/) || [])[0];
+      // The meat bag or pack count this line added comes off too, so the Meat card, the Stock page and the lots stay in step.
+      if (id && !keepStock && getDeps().reverseEffects) {
+        try { const r = await getDeps().reverseEffects(id, { only: row[1] }); if (r.lines.length) tookBack = r.lines.join(' '); } catch (err) { console.error('Effects take back failed:', err); }
+      }
       if (id) {
         let done = false;
         await sheets().deleteRowsWhere('Ingredient Lots', (r) => {
@@ -38,7 +43,7 @@ function createReceiptItems(getDeps) {
         });
       }
     }
-    return keptLot;
+    return { keptLot, tookBack };
   }
 
   async function del(req, res) {
@@ -46,8 +51,8 @@ function createReceiptItems(getDeps) {
       const ref = req.body && req.body.ref;
       const hit = await verify(ref);
       if (!hit) return res.status(409).json({ error: 'That line has changed since the page loaded. Refresh the page and try again. Nothing was changed.' });
-      const kept = await removeRow(ref, hit.row);
-      res.json({ ok: true, text: `Deleted${kept ? `. Its stock lot was kept because a batch already used some of it: ${kept}` : ''}.` });
+      const { keptLot, tookBack } = await removeRow(ref, hit.row);
+      res.json({ ok: true, text: `Deleted${keptLot ? `. Its stock lot was kept because a batch already used some of it: ${keptLot}` : ''}.${tookBack ? ` Also taken back: ${tookBack}` : ''}` });
     } catch (err) { console.error('Receipt line delete failed:', err); res.status(500).json({ error: `Couldn't delete it. Reason: ${err.message}` }); }
   }
 
@@ -74,14 +79,20 @@ function createReceiptItems(getDeps) {
       const { bangkokToday } = require('../lib/dates');
       const { normalisePayer, payerOf } = require('../lib/payers');
       const was = payerOf(hit.row && hit.row[b.ref.t === 'E' ? 7 : 6]);
-      const deps = { ...getDeps(), typedVia: 'Edited on the web', skipStock: true, paidBy: normalisePayer(b.paidBy) || was };
+      // A line saved with the undo record is edited properly: its old bag and pack effects come off, the corrected line adds its own.
+      // A line from before the record keeps the old rule, stock left alone, because nothing says what it changed.
+      const oldId = b.ref.t === 'E' ? (String((hit.row && hit.row[6]) || '').match(/R\d{6}-\d{6}/) || [])[0] : '';
+      const base = getDeps();
+      const synced = !!(oldId && base.hasEffects && await base.hasEffects(oldId));
+      const deps = { ...base, typedVia: 'Edited on the web', skipStock: !synced, paidBy: normalisePayer(b.paidBy) || was };
+      if (!synced) deps.recordEffects = null;
       const replies = (await processTypedReceipt(lines.join('\n'), bangkokToday(), deps)) || [];
       const text = replies.join('\n');
       if (!/logged/i.test(text) || /Couldn't use these lines/.test(text)) {
         return res.status(400).json({ error: `The corrected line could not be read, so nothing was changed.\n${text || 'Check the item, how many and the price.'}` });
       }
-      const kept = await removeRow(b.ref, hit.row, { keepStock: true });
-      res.json({ ok: true, text: `Saved. ${kept ? `The old stock lot was kept because a batch already used some of it: ${kept}.` : ''}`.trim() });
+      const { keptLot, tookBack } = await removeRow(b.ref, hit.row, { keepStock: !synced });
+      res.json({ ok: true, text: `Saved. ${keptLot ? `The old stock lot was kept because a batch already used some of it: ${keptLot}. ` : ''}${tookBack ? `Old line taken back: ${tookBack}` : ''}`.trim() });
     } catch (err) { console.error('Receipt line edit failed:', err); res.status(500).json({ error: `Couldn't save the change. Reason: ${err.message}` }); }
   }
 

@@ -258,6 +258,8 @@ async function migratePieceCards(io = realIo()) {
 // buys: [{ name, qty (g), date }]. Returns report lines.
 async function addBagsForPurchases(buys, io = realIo()) {
   const out = [];
+  const applied = []; // what really changed, kept on the result as out.applied so the receipt can be taken back later
+  out.applied = applied;
   const items = await bagItems(io);
   if (!items.length || !(buys || []).length) return out;
   const links = await io.loadLinks();
@@ -274,7 +276,39 @@ async function addBagsForPurchases(buys, io = realIo()) {
     card.bags.push(Math.round(b.qty));
     map[card.key] = { ...map[card.key], bags: card.bags.slice() };
     changed = true;
+    applied.push({ k: 'bag', name: card.name, qty: Math.round(b.qty) });
     out.push(`${card.name}: +${g(b.qty)} as a new bag, now ${g(card.bags.reduce((a, x) => a + x, 0))}.`);
+  }
+  if (changed) {
+    await io.saveBags(map);
+    for (const it of items) { const m = map[it.key]; if (m) await io.setCount(it.name, (m.bags || []).reduce((a, x) => a + x, 0), m.unit || 'g'); }
+  }
+  return out;
+}
+
+// The other way round: a receipt or free line is undone, deleted or edited, so the bag it added comes off the card again.
+// buys: [{ name, qty (g) }]. at: when the bag was added. A card counted after that already holds your real stock, so it is left alone.
+// Only a bag of exactly that weight is removed; if a batch has already used part of it the reply says so and nothing is guessed.
+async function removeBagsForPurchases(buys, at, io = realIo()) {
+  const out = [];
+  const items = await bagItems(io);
+  if (!items.length || !(buys || []).length) return out;
+  const links = await io.loadLinks();
+  const map = await io.loadBags();
+  let changed = false;
+  for (const b of buys) {
+    if (!(b.qty > 0)) continue;
+    const need = { key: normName(b.name), name: b.name };
+    const { assign } = linkStock([need], items.map((i) => ({ key: i.key, name: i.name })), { links });
+    const card = items.find((i) => assign.get(i.key) === need.key);
+    if (!card) { out.push(`${b.name}: no Meat card found, so no bag was taken off.`); continue; }
+    if (card.countedAt && at && new Date(card.countedAt).getTime() > new Date(at).getTime()) { out.push(`${card.name}: you counted it after this was added, so your count stays as it is.`); continue; }
+    const i = card.bags.indexOf(Math.round(b.qty));
+    if (i < 0) { out.push(`${card.name}: there is no bag of ${g(b.qty)} left (a batch used some). Set the bags on the Stock page.`); continue; }
+    card.bags.splice(i, 1);
+    map[card.key] = { ...map[card.key], bags: card.bags.slice() };
+    changed = true;
+    out.push(`${card.name}: -${g(b.qty)} bag taken off, now ${g(card.bags.reduce((a, x) => a + x, 0))}.`);
   }
   if (changed) {
     await io.saveBags(map);
@@ -300,4 +334,4 @@ function realIo() {
   };
 }
 
-module.exports = { addBagsForPurchases, inHand, migratePieceCards, precheck, loggedBatches, bagItems, catchUpPreview, catchUpApply, processCatchUp, planBagUse, reportLines, deductForBatch, restoreForBatch, takeBags, USAGE_KEY };
+module.exports = { addBagsForPurchases, removeBagsForPurchases, inHand, migratePieceCards, precheck, loggedBatches, bagItems, catchUpPreview, catchUpApply, processCatchUp, planBagUse, reportLines, deductForBatch, restoreForBatch, takeBags, USAGE_KEY };

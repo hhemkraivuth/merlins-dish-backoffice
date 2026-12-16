@@ -29,6 +29,13 @@ function buildReceiptDeps() {
       return { found: true, now };
     },
     addMeatBags: (buys) => require('./bagDeduct').addBagsForPurchases(buys),
+    // What a receipt or free line changed outside the Expense Log and the lots, so undo, Delete and Edit take it all back (receiptEffects.js).
+    recordEffects: (id, list) => require('./receiptEffects').record(appStore, id, list),
+    hasEffects: (id) => require('./receiptEffects').has(appStore, id),
+    reverseEffects: (id, opts) => require('./receiptEffects').reverse(appStore, id, {
+      bag: async (e, at) => (await require('./bagDeduct').removeBagsForPurchases([e], at)).join(' '),
+      stock: async (e) => { const r = await deps.adjustPacks(e.name, -e.qty); return r.found ? `${e.name} -${e.qty} (now ${r.now})` : ''; },
+    }, opts),
     extractReceipt: extractReceiptWithCatalogue,
     appendExpenseRows: async (rows) => { await appendRows('Expense Log', rows); live.invalidate(); },
     appendOverheads: async (rows) => { const o = require('./overheads'); await cookLog.ensureTab(o.TAB, o.HEADERS); await appendRows(o.TAB, rows); },
@@ -53,6 +60,7 @@ function buildReceiptDeps() {
       readRows: (tab) => readTab(tab),
       deleteWhere: (tab, pred) => deleteRowsWhere(tab, pred),
       adjustStock: (name, delta) => deps.adjustPacks(name, delta),
+      reverseEffects: (id, opts) => deps.reverseEffects(id, opts),
       after: async () => { live.invalidate(); await refreshBestPrices(); },
     },
     // used by "alias ..."

@@ -23,7 +23,7 @@ function latestId(tabRows) {
   return best;
 }
 
-const COMMAND = /^undo\s+receipt(?:\s+(R\d{6}-\d{6}))?$/i;
+const COMMAND = /^undo\s+(receipt|free)(?:\s+(R\d{6}-\d{6}))?$/i;
 
 // deps: { readRows(tab), deleteWhere(tab, predicate), after() }
 async function processReceiptUndo(text, deps) {
@@ -31,7 +31,14 @@ async function processReceiptUndo(text, deps) {
   if (!m || !deps) return null;
   const data = [];
   for (const t of TABS) { try { data.push(await deps.readRows(t.tab)); } catch (err) { data.push([]); } }
-  const id = (m[1] || latestId(data)).toUpperCase();
+  // "undo free" takes back the latest free stock line (its lots carry the word free and the ID); "undo receipt" the latest receipt of any kind.
+  let latest = latestId(data);
+  if (m[1].toLowerCase() === 'free') {
+    latest = '';
+    for (const r of data[2] || []) { const f = /free\s+(R\d{6}-\d{6})/i.exec(String(r[11] || '')); if (f && f[1] > latest) latest = f[1]; }
+    if (!m[2] && !latest) return ['I found no free stock line to take back.'];
+  }
+  const id = (m[2] || latest).toUpperCase();
   if (!id) return ['No receipt with an ID found. Receipts sent before this feature have no ID, so delete those rows by hand in the Expense Log tab.'];
   const parts = [];
   const kept = [];
@@ -50,12 +57,16 @@ async function processReceiptUndo(text, deps) {
   for (const b of stockBack) {
     try { if (deps.adjustStock) { const r = await deps.adjustStock(b.name, -b.qty); if (r && r.found) backed.push(`${b.name} -${b.qty} (now ${r.now})`); } } catch (err) { /* reported below */ }
   }
+  // Meat bags and pack counts that this receipt or free line added come off again, so the Stock page, the Meat cards and the lots agree.
+  let effects = { found: false, lines: [] };
+  if (deps.reverseEffects) { try { effects = await deps.reverseEffects(id); } catch (err) { effects = { found: false, lines: [`The meat bags and packs could not be taken back (${err.message}). Fix them on the Stock page.`] }; } }
   if (deps.after) { try { await deps.after(); } catch (err) { /* best prices refresh is best effort */ } }
-  if (!parts.length && !kept.length) return [`I found no rows for ${id}.`];
+  if (!parts.length && !kept.length && !effects.lines.length) return [`I found no rows for ${id}.`];
   const out = [`Receipt ${id} taken back out: ${parts.join(', ') || 'nothing removed'}.`];
   if (kept.length) out.push(`Kept because a batch already used some of it: ${kept.join(', ')}. Use "count" to correct the stock.`);
   if (backed.length) out.push(`Stock taken back off: ${backed.join(', ')}.`);
-  out.push('If it had condiment packs, fix those with "stock set".');
+  if (effects.lines.length) out.push(`Also taken back: ${effects.lines.join(' ')}`);
+  if (!effects.found) out.push('This one was sent before the undo record, so if it had meat bags or condiment packs, fix those with "stock set".');
   return out;
 }
 

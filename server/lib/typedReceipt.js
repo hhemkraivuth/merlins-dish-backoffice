@@ -118,7 +118,7 @@ function slips(a, b) {
 // Maps what Lily typed to the exact ingredient name in the Price Tracker, or says why it could not.
 // Returns { name } on a match, { ambiguous: [names] } when several fit, {} when none do.
 // Words Lily types for an ingredient that sits under another name in the Price Tracker.
-const SHORT_NAMES = { msg: 'ajinomoto', 'bacon home style': 'homestyle bacon', 'bacon home-style': 'homestyle bacon' };
+const SHORT_NAMES = { msg: 'ajinomoto', 'bacon slice': 'homestyle bacon', 'bacon slices': 'homestyle bacon', 'bacon home style': 'homestyle bacon', 'bacon home-style': 'homestyle bacon' };
 function matchIngredient(typed, catalogue = []) {
   const short = SHORT_NAMES[String(typed || '').trim().toLowerCase()];
   if (short && catalogue.some((n) => tokens(n).join(' ') === short)) typed = short;
