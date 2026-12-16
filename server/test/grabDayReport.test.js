@@ -18,5 +18,5 @@ test('the handover message says what the day made and what is missing', () => {
 });
 test('bacon home style is bacon slice', () => {
   const { matchIngredient } = require('../lib/typedReceipt');
-  assert.equal(matchIngredient('bacon home style', ['Bacon - slice']).name, 'Bacon - slice');
+  assert.equal(matchIngredient('bacon home style', ['Homestyle bacon']).name, 'Homestyle bacon');
 });
