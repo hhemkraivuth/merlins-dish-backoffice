@@ -98,7 +98,8 @@ function summaryText(run) {
     if (!r.moved) bits.push('imported, but the file could not be moved to "Imported"');
     return `Imported ${r.name}: ${bits.join(', ')}.`;
   });
-  return `Grab handover\n${lines.join('\n')}`;
+  const more = run.dayReport ? `\n${run.dayReport}` : '';
+  return `Grab handover\n${lines.join('\n')}${more}`;
 }
 
 // Files named like merlins_dish_claude_log_25_11_2026.csv or grab_totals_25_11_2026.csv. The date in the name is the trading day.
@@ -150,7 +151,17 @@ async function importFromDrive() {
     const { importGrabCsv } = require('./ledgerService');
     const grabTotals = require('./grabTotals'); const cookLog = require('./cookLog'); const sheets = require('./sheets');
     const importTotals = (text) => grabTotals.importTotals(text, { ensureTab: cookLog.ensureTab, appendRows: sheets.appendRows, deleteRowsWhere: sheets.deleteRowsWhere });
-    return await runDriveImport({ drive: driveClient(), importCsv: importGrabCsv, importTotals, readyId, importedId });
+    const run = await runDriveImport({ drive: driveClient(), importCsv: importGrabCsv, importTotals, readyId, importedId });
+    // What the day made and what does not add up, for the BOH group message
+    try {
+      const days = [...new Set(run.files.filter((f) => f.ok).flatMap((f) => f.days || []))].sort();
+      if (days.length) {
+        const svc = require('./ledgerService'); const { LEDGER_TAB, ledgerObjects } = require('./ledger'); const gr = require('./grabDayReport');
+        const reports = gr.dayReports(days, ledgerObjects(await svc.readOrEmpty(LEDGER_TAB)), grabTotals.totalsFrom(await svc.readOrEmpty(grabTotals.TAB)));
+        run.dayReport = gr.reportText(reports);
+      }
+    } catch (err) { console.error('Grab day report failed:', err.message); }
+    return run;
   } finally { running = false; }
 }
 

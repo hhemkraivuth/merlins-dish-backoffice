@@ -110,9 +110,23 @@ async function processFree(raw, messageDate, deps) {
     added.push(`${m.name} ${qtyText(base.qty, base.unit)}, ${how}`);
   }
   if (toAdd.length) await deps.addLots(toAdd);
+  // Counted in pieces (Knorr cubes): the Stock page card goes up too, so the count and the lots agree.
+  const stockNotes = [];
+  if (deps.stockItems && deps.adjustPacks) {
+    try {
+      const stock = await deps.stockItems();
+      for (const a of toAdd.filter((x) => x.unit === 'piece')) {
+        const m = require('./overheads').matchStock(a.name, stock);
+        if (!m.hit || /^(g|gm|grams?|kg|ml|l|ltr)$/i.test(String(m.hit.unit || '').trim())) continue;
+        const r = await deps.adjustPacks(m.hit.itemName, a.qty);
+        if (r && r.found) stockNotes.push(`Stock: ${m.hit.itemName} +${a.qty}${m.hit.unit ? ' ' + m.hit.unit : ''}, now ${r.now}.`);
+      }
+    } catch (err) { stockNotes.push(`The Stock page count was not updated (${err.message}). Set it there.`); }
+  }
 
   const out = [];
   if (added.length) out.push(`Free stock added (${formatDMY(date)}):\n${added.map((a) => `• ${a}`).join('\n')}\nNot in the Expense Log, so the price book is untouched. Batches that use this stock are costed at ฿0 for it.`);
+  if (stockNotes.length) out.push(stockNotes.join('\n'));
   if (firstLots.length) out.push(`${[...new Set(firstLots)].join(', ')} had no stock lots before, so this is now the only lot. Send an "opening" count for any other stock you hold.`);
   if (noPrice.length) out.push(`No price on record for ${[...new Set(noPrice)].join(', ')}.`);
   if (noSize.length) out.push(`Not added, I need the amount in each container. Say "2 boxes of 6" or "12 pieces":\n${noSize.map((a) => `• ${a}`).join('\n')}`);
