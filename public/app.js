@@ -1114,6 +1114,30 @@ async function renderStock() {
       f.bags.value = [...parse(), ...Array(n).fill(w)].join(', '); f.addW.value = ''; f.addN.value = '1'; tick();
     });
     form.querySelector('[data-cancel]').addEventListener('click', () => renderStock());
+    // Same thing as a counted Stock item (a drink, a tin)? Move what is left onto it. Undo puts it back.
+    const moveBtn = el('<button class="small-button" type="button" data-move>Same as a Stock item</button>');
+    form.querySelector('[data-swap]').after(moveBtn);
+    moveBtn.addEventListener('click', async () => {
+      let names = [];
+      try { const sr = await get('/api/stock'); names = (sr.stock || []).map((x) => x.itemName || x.name).filter(Boolean); } catch (err) { return; }
+      const pick = el(`<div style="grid-column:1 / -1;display:grid;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px">
+        <div class="stock-meta">Move what is left of ${escapeHtml(r.name)} onto this Stock item. The purchase rows here are removed.</div>
+        <select class="stock-edit-input" data-into style="width:auto">${names.map((n) => `<option>${escapeHtml(n)}</option>`).join('')}</select>
+        <div style="display:flex;gap:8px"><button type="button" class="primary-button" data-go style="flex:1">Move it</button><button type="button" class="small-button" data-no>Cancel</button></div></div>`);
+      form.querySelector('#lotsBox').after(pick);
+      const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const guess = names.find((n) => norm(n) === norm(r.name)); if (guess) pick.querySelector('[data-into]').value = guess;
+      pick.querySelector('[data-no]').addEventListener('click', () => pick.remove());
+      pick.querySelector('[data-go]').addEventListener('click', async () => {
+        try {
+          const out = await stockPost('/api/stock/merge', { name: r.name, into: pick.querySelector('[data-into]').value });
+          renderStock();
+          const bar = el(`<div class="stock-row" style="margin:8px 0"><div class="stock-meta">Moved ${escapeHtml(String(out.added))} onto ${escapeHtml(out.into)}, now ${escapeHtml(String(out.now))}.</div><button type="button" class="small-button" data-undo>Undo</button></div>`);
+          document.querySelector('#stockRed') && document.querySelector('#stockRed').before(bar);
+          bar.querySelector('[data-undo]').addEventListener('click', async () => { try { await stockPost('/api/stock/merge-undo', { id: out.id }); bar.remove(); renderStock(); } catch (err) { /* shown */ } });
+        } catch (err) { /* already shown */ }
+      });
+    });
     const save = async (bagsList) => {
       const name = f.name.value.trim();
       if (name.toLowerCase() !== r.name.toLowerCase()) await stockPost('/api/stock/edit', { oldName: r.name, newName: name, unit: f.bunit.value, category: f.cat.value });
