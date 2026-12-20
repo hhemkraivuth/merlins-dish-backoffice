@@ -108,17 +108,39 @@ function stockQty(name) {
   return m ? { base: m[1].trim(), qty: Number(m[2]) } : null;
 }
 // items: the Stock page rows ({ itemName, unit }). Exactly one match or nothing; two possible matches are never guessed.
+// Spaces, hyphens, capitals and brackets never decide a match ("A&W Root Beer" is "A&W Rootbeer", "Coke-Original" is "Coke Original").
+const squash = (n) => plain(n).replace(/ /g, '');
+// one letter added, dropped or changed
+function oneOff(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; let j = 0; let d = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+  }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
 function matchStock(base, items) {
   const b = plain(base); if (!b) return { hit: null, ambiguous: [] };
   const words = new Set(b.split(' '));
   const exact = items.filter((i) => plain(i.itemName) === b);
   if (exact.length === 1) return { hit: exact[0], ambiguous: [] };
+  // the same letters with the spaces or hyphens in a different place
+  const sq = squash(base);
+  const squashed = items.filter((i) => squash(i.itemName) === sq);
+  if (squashed.length === 1) return { hit: squashed[0], ambiguous: [] };
+  if (squashed.length > 1) return { hit: null, ambiguous: squashed };
   const loose = items.filter((i) => { const w = plain(i.itemName).split(' ').filter(Boolean); return w.length && w.every((x) => words.has(x)); });
   if (loose.length === 1) return { hit: loose[0], ambiguous: [] };
   if (loose.length > 1) return { hit: null, ambiguous: loose };
   // What you typed is part of a longer stock name ("paper bag" for "Paper bag small"): one match is used, two are not guessed between.
   const part = items.filter((i) => { const w = new Set(plain(i.itemName).split(' ')); return [...words].every((x) => w.has(x)); });
-  return part.length === 1 ? { hit: part[0], ambiguous: [] } : { hit: null, ambiguous: part };
+  if (part.length === 1) return { hit: part[0], ambiguous: [] };
+  if (part.length > 1) return { hit: null, ambiguous: part };
+  // a typing slip of one letter ("Rootbear", "Campbels"), only on names long enough to be safe, and only when one item fits
+  const slip = sq.length >= 6 ? items.filter((i) => { const k = squash(i.itemName); return k.length >= 6 && oneOff(sq, k); }) : [];
+  return slip.length === 1 ? { hit: slip[0], ambiguous: [] } : { hit: null, ambiguous: slip };
 }
 
 function overheadRows(items, receiptId = '', via = 'Typed in LINE') {
