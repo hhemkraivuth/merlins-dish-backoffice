@@ -25,7 +25,7 @@ test('every dish title in the doc finds its BOH recipe, including the renamed on
     'Red Wine Beef Stew (Target: 7R + 4L)': 'Red Wine Beef Stew', 'Dark Beer Beef Stew (Target: 7R \\+ 4L)': 'Dark Beer Beef Stew',
     'Polished Pork Bolognese': 'Polished Pork Bolognese', 'Noir Ragù': 'Noir Ragù', 'Tuscan Pork Braise': 'Tuscan Pork Braise',
     'Pecorino & Broccoli Cream Soup': 'Pecorino & Broccoli Cream Soup', 'Creamy Chicken Comfort Soup (Pressure Cooker Edition)': 'Creamy Chicken Comfort Soup',
-    'Bacon Pomodoro': 'Spicy Rosso', 'Braised Lamb Shanks (4 Portions)': 'Slow-Braised Lamb Shank', 'Spicy Sausage Cream Ragù': 'Spicy Sausage Cream Ragù',
+    'Bacon Pomodoro': 'Bacon Pomodoro', 'Braised Lamb Shanks (4 Portions)': 'Slow-Braised Lamb Shank', 'Spicy Sausage Cream Ragù': 'Spicy Sausage Cream Ragù',
   };
   for (const [t, d] of Object.entries(want)) assert.strictEqual((findDish(t, dishes) || {}).dish, d, t);
   assert.strictEqual(findDish('Brand New Dish', dishes), null);

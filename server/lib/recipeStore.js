@@ -10,7 +10,8 @@ const TAB = 'Recipe Edits';
 const HEADERS = ['Dish', 'Category', 'Title', 'Text', 'Saved'];
 const CATEGORIES = ['Stews', 'Pasta', 'Noodles', 'Soups', 'Other'];
 
-const keyOf = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+const { canonDish } = require('./dishes');
+const keyOf = (s) => canonDish(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
 
 function guessCategory(name) {
   const n = String(name || '').toLowerCase();
@@ -57,7 +58,7 @@ async function load(seed) {
 }
 
 async function save(seed, { dish, category, title, text }) {
-  const name = String(dish || '').trim();
+  const name = canonDish(String(dish || '').trim());
   const body = String(text || '').replace(/\r\n/g, '\n');
   if (!name) throw new Error('The recipe needs a name');
   if (!body.trim()) throw new Error('The recipe text is empty. Nothing was saved.');

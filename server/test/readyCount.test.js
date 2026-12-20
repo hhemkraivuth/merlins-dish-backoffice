@@ -14,7 +14,7 @@ test('a closing count is read as she types it and dated 11/11', async () => {
   assert.match(out[0], /11\/11\/2026/);
   assert.deepStrictEqual(rows.map((r) => [r[0], r[1], r[2]]), [
     ['Red Wine Beef Stew', 4, '11/11/2026'], ['Dark beer Stew', 13, '11/11/2026'], ['Tuscan Pork Braise', 4, '11/11/2026'],
-    ['Noir Ragu', 0, '11/11/2026'], ['Polished Pork Bolognese', 9, '11/11/2026'], ['Spicy Rosso', 6, '11/11/2026'],
+    ['Noir Ragu', 0, '11/11/2026'], ['Polished Pork Bolognese', 9, '11/11/2026'], ['Bacon Pomodoro', 6, '11/11/2026'],
     ['Pecorino & Broccoli Cream Soup', 4, '11/11/2026'], ['Creamy Chicken Soup', 0, '11/11/2026'],
   ]);
 });
@@ -79,7 +79,7 @@ test('"left" numbers typed straight after the dish word, and a size letter befor
   const { rows, deps } = mk();
   const out = await processReadyCount('left sr6, tpb3, ragu17, bolog8, brocs1, chics0, dbs5r3l, rws r1 l2', TODAY, deps);
   assert.deepStrictEqual(rows.map((r) => [r[0], r[1]]), [
-    ['Spicy Rosso', 6], ['Tuscan Pork Braise', 3], ['Noir Ragu', 17], ['Polished Pork Bolognese', 8],
+    ['Bacon Pomodoro', 6], ['Tuscan Pork Braise', 3], ['Noir Ragu', 17], ['Polished Pork Bolognese', 8],
     ['Pecorino & Broccoli Cream Soup', 1], ['Creamy Chicken Soup', 0], ['Dark beer Stew', 8], ['Red Wine Beef Stew', 3],
   ]);
   assert.ok(!/left to the order app/.test(out[0]));
@@ -112,8 +112,15 @@ test('a saved count asks for the handoffs to be refreshed, so stale low stock no
   assert.strictEqual(refreshed, 1);
 });
 
-test('the renamed Spicy Rosso is still the Spicy Rosso batch dish', () => {
+test('the renamed Spicy Rosso is Bacon Pomodoro, and old saved rows still read as it', () => {
   const { batchDishOf } = require('../lib/dishes');
-  assert.strictEqual(batchDishOf('Bacon Pomodoro'), 'Spicy Rosso');
-  assert.strictEqual(batchDishOf('Spicy Rosso'), 'Spicy Rosso');
+  assert.strictEqual(batchDishOf('Bacon Pomodoro'), 'Bacon Pomodoro');
+  assert.strictEqual(batchDishOf('Spicy Rosso'), 'Bacon Pomodoro');
+  const { canonDish } = require('../lib/dishes');
+  assert.strictEqual(canonDish('Spicy Rosso'), 'Bacon Pomodoro');
+  assert.strictEqual(canonDish(' spicy  rosso '), 'Bacon Pomodoro');
+  assert.strictEqual(canonDish('Noir Ragu'), 'Noir Ragu');
+  const old = require('../lib/logViews').latestCounts([['Spicy Rosso', 4, '10/11/2026'], ['Bacon Pomodoro', 6, '11/11/2026']]);
+  assert.strictEqual(old.get('Bacon Pomodoro').count, 6);
+  assert.strictEqual(old.has('Spicy Rosso'), false);
 });

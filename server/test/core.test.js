@@ -217,8 +217,8 @@ test('a note accepts the pack-out words before or after the counts, and a single
 test('Spicy Rosso is a batch dish with its own shorthand', () => {
   const { batchDishOf } = require('../lib/dishes');
   const sh = defaultShorthand();
-  assert.strictEqual(sh.dishes.get('rosso'), 'Spicy Rosso');
-  assert.strictEqual(batchDishOf('Spicy Rosso - Cured Bacon Tomato Sauce Pasta'), 'Spicy Rosso');
+  assert.strictEqual(sh.dishes.get('rosso'), 'Bacon Pomodoro');
+  assert.strictEqual(batchDishOf('Spicy Rosso - Cured Bacon Tomato Sauce Pasta'), 'Bacon Pomodoro');
 });
 
 test('Braised Lamb shank is a batch dish with its own shorthand', () => {

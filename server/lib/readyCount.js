@@ -114,7 +114,8 @@ async function mirrorBotCounts(snap, deps) {
   const sh = await deps.loadShorthand();
   const known = new Map(BATCH_DISHES.map(([n]) => [normName(n), n]));
   for (const d of sh.dishes.values()) known.set(normName(d), d);
-  const last = await deps.loadMirrored();
+  const last = {};
+  for (const [k, v] of Object.entries(await deps.loadMirrored())) last[require('./dishes').canonDish(k)] = v; // the bot mirror may still hold Spicy Rosso
   const rows = await deps.readRows(TAB);
   const have = require('./logViews').latestCounts(rows);
   const out = []; const mirrored = { ...last };

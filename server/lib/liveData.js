@@ -12,7 +12,7 @@ const pastaSeed = require('../data/pastaSeed.json');
 // Price Tracker has no row yet. Orzo is the old name of Risoni and is left out so it stays flagged for renaming.
 const PASTA_NAMES = (pastaSeed.cards || []).flatMap((c) => c.priceNames || []).filter((n) => n && !/^orzo$/i.test(n));
 
-// BOH calls the dish Spicy Rosso; its tab in Merlin's numbers is called Bacon Pomodoro.
+// The dish and its tab in Merlin's numbers are both called Bacon Pomodoro now. The old name is kept so a saved Spicy Rosso still finds the tab.
 const SHEET_TAB = { 'Spicy Rosso': 'Bacon Pomodoro' };
 
 let cache = { at: 0, priceBook: null, catalogue: null, units: null };
