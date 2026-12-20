@@ -340,6 +340,50 @@ async function deleteLot(req, res) {
   } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
 }
 
+
+// Two rows for one thing (A&W Root Beer in the ingredient lots and A&W Rootbeer in the drinks). Moves what is left of the lots onto
+// the counted Stock item and takes the lots away. What was moved is saved in App State (stock_merges) so "Undo" puts it all back.
+const MERGE_KEY = 'stock_merges';
+async function loadMerges() { try { return JSON.parse((await require('../lib/appState').getState(MERGE_KEY)) || '[]') || []; } catch (err) { return []; } }
+async function mergeIntoStock(req, res) {
+  try {
+    const il = require('../lib/ingredientLots'); const sheets = require('../lib/sheets'); const { bangkokToday } = require('../lib/dates');
+    const { getAllStock, setStockCount } = require('../lib/stockCounts');
+    const name = String((req.body && req.body.name) || '').trim(); const into = String((req.body && req.body.into) || '').trim();
+    if (!name || !into) return res.status(400).json({ error: 'Send the ingredient row and the Stock item to move it into.' });
+    const item = (await getAllStock()).find((i) => normKey(i.itemName) === normKey(into));
+    if (!item) return res.status(404).json({ error: `${into} is not on the Stock page.` });
+    const book = await il.loadLotBook(bangkokToday());
+    const lots = book.lotsFor(name);
+    if (!lots.length) return res.status(404).json({ error: `${name} has no purchases left to move.` });
+    const ids = new Set(lots.map((l) => String(l.id)));
+    const left = Math.round(lots.reduce((n, l) => n + Math.max(Number(l.remaining) || 0, 0), 0) * 1000) / 1000;
+    const rows = (await sheets.readTab(il.LOTS_TAB)).filter((r, n) => n > 0 && ids.has(String(r[0])));
+    const before = Number(item.currentCount) || 0;
+    await setStockCount(item.itemName, before + left, item.unit, 'Merged from ' + name);
+    await sheets.deleteRowsWhere(il.LOTS_TAB, (r) => ids.has(String(r[0])));
+    const log = await loadMerges();
+    log.push({ id: 'M' + Date.now().toString(36), at: new Date().toISOString(), from: name, into: item.itemName, added: left, before, rows });
+    await require('../lib/appState').setState(MERGE_KEY, JSON.stringify(log.slice(-20)));
+    res.json({ ok: true, id: log[log.length - 1].id, name, into: item.itemName, added: left, now: before + left });
+  } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
+}
+async function undoMerge(req, res) {
+  try {
+    const il = require('../lib/ingredientLots'); const sheets = require('../lib/sheets');
+    const { getAllStock, setStockCount } = require('../lib/stockCounts');
+    const log = await loadMerges();
+    const id = String((req.body && req.body.id) || '');
+    const m = log.find((x) => x.id === id) || (!id ? log[log.length - 1] : null);
+    if (!m) return res.status(404).json({ error: 'That move is no longer there.' });
+    const item = (await getAllStock()).find((i) => normKey(i.itemName) === normKey(m.into));
+    if (item) await setStockCount(item.itemName, Math.max((Number(item.currentCount) || 0) - m.added, 0), item.unit, 'Undo merge');
+    if (m.rows && m.rows.length) await sheets.appendRows(il.LOTS_TAB, m.rows, { raw: true });
+    await require('../lib/appState').setState(MERGE_KEY, JSON.stringify(log.filter((x) => x.id !== m.id)));
+    res.json({ ok: true, name: m.from, into: m.into, removed: m.added });
+  } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
+}
+
 const wrapInv = (fn) => async (req, res) => { const done = res.json.bind(res); res.json = (b) => { if (res.statusCode < 400) { try { require('../lib/shoppingService').invalidate(); } catch (e) { /* ignore */ } } return done(b); }; return fn(req, res); };
 
 async function hiddenList(req, res) { try { res.json({ hidden: await require('../lib/stockHidden').load() }); } catch (err) { res.status(500).json({ error: err.message }); } }
@@ -352,4 +396,4 @@ async function hiddenChange(req, res) {
   } catch (err) { res.status(500).json({ error: err.message }); }
 }
 
-module.exports = { hiddenList, hiddenChange, ingredientLots, addPurchase: wrapInv(addPurchase), editLot: wrapInv(editLot), deleteLot: wrapInv(deleteLot), listStock, updateStock: wrapInv(updateStock), editStockRoute: wrapInv(editStockRoute), seedPackagingRoute, listIngredientStock, countIngredientPacks: wrapInv(countIngredientPacks), listBlends, saveBlendRoute, deleteBlendRoute, setIngredientCategory, setIngredientBrand, setItemMeta: wrapInv(setItemMeta), saveBags: wrapInv(saveBags), suggestBags, addCategoryRoute, seedMeat: wrapInv(seedMeat) };
+module.exports = { mergeIntoStock: wrapInv(mergeIntoStock), undoMerge: wrapInv(undoMerge), hiddenList, hiddenChange, ingredientLots, addPurchase: wrapInv(addPurchase), editLot: wrapInv(editLot), deleteLot: wrapInv(deleteLot), listStock, updateStock: wrapInv(updateStock), editStockRoute: wrapInv(editStockRoute), seedPackagingRoute, listIngredientStock, countIngredientPacks: wrapInv(countIngredientPacks), listBlends, saveBlendRoute, deleteBlendRoute, setIngredientCategory, setIngredientBrand, setItemMeta: wrapInv(setItemMeta), saveBags: wrapInv(saveBags), suggestBags, addCategoryRoute, seedMeat: wrapInv(seedMeat) };

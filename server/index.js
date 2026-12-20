@@ -94,6 +94,8 @@ app.post('/api/stock/purchase', stockCountsRoute.addPurchase);
 app.post('/api/stock/waste', require('./routes/stockWaste').wasteIngredientRoute);
 app.post('/api/stock/lot-edit', stockCountsRoute.editLot);
 app.post('/api/stock/lot-delete', stockCountsRoute.deleteLot);
+app.post('/api/stock/merge', stockCountsRoute.mergeIntoStock);
+app.post('/api/stock/merge-undo', stockCountsRoute.undoMerge);
 app.post('/api/stock/item-meta', stockCountsRoute.setItemMeta);
 app.post('/api/stock/bags', stockCountsRoute.saveBags);
 app.post('/api/stock/bags/suggest', stockCountsRoute.suggestBags);
