@@ -12,7 +12,7 @@ const STATE_KEY = 'recipe_sync_state';
 const keyOf = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 
 // Doc names that differ from the dish name the BOH keeps (the BOH name links to the cook log tabs, so it stays).
-const RENAMES = [[/^bacon pomodoro/i, 'Spicy Rosso'], [/lamb shank/i, 'Slow-Braised Lamb Shank']];
+const RENAMES = [[/^(bacon pomodoro|spicy rosso)/i, 'Bacon Pomodoro'], [/lamb shank/i, 'Slow-Braised Lamb Shank']];
 
 // Google's export escapes characters and numbers lists its own way. This puts it in the style the Recipes page already shows.
 function tidyText(raw) {

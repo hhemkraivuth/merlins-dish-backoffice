@@ -170,7 +170,7 @@ function latestCounts(countRows = []) {
     if (i === 0 && /^dish$/i.test(String(r[0] || '').trim())) return;
     const date = parseDate(r[2]); const count = num(r[1]);
     if (!r[0] || !date || count === null) return;
-    const name = String(r[0]).trim();
+    const name = require('./dishes').canonDish(String(r[0]).trim());
     const prev = map.get(name);
     if (!prev || date.getTime() >= prev.date.getTime()) map.set(name, { date, count, typed: String(r[4] || '').trim() });
   });

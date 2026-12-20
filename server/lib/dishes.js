@@ -9,7 +9,7 @@ const BATCH_DISHES = [
   ['Dark beer Stew', /^dark beer stew/i],
   ['Creamy Chicken Soup', /^creamy chicken soup/i],
   ['Pecorino & Broccoli Cream Soup', /^pecorino/i],
-  ['Spicy Rosso', /^(spicy rosso|bacon pomodoro)/i], // renamed to Bacon Pomodoro on the menu 19/11/2026; the sheet tab is now called Bacon Pomodoro too, liveData.js maps the name
+  ['Bacon Pomodoro', /^(bacon pomodoro|spicy rosso)/i], // was Spicy Rosso until 19/11/2026. The menu, the sheet tab and BOH all say Bacon Pomodoro now; old rows that still say Spicy Rosso are read as this dish (canonDish)
   ['Braised Lamb shank', /^((slow.?)?braised )?lamb shank/i],
 ];
 
@@ -37,4 +37,12 @@ function pastaOf(desc) {
   return PASTAS.includes(first) ? first : null;
 }
 
-module.exports = { BATCH_DISHES, PASTAS, NOT_A_PORTION, normName, batchDishOf, pastaOf };
+// Rows saved before the rename (Ready Counts, Recipe Edits, the bot mirror) still say Spicy Rosso. Reading them through
+// canonDish makes them the same dish as Bacon Pomodoro, so nothing saved is lost and nothing has to be rewritten.
+const LEGACY_DISH_NAMES = new Map([['spicyrosso', 'Bacon Pomodoro']]);
+function canonDish(name) {
+  const s = String(name == null ? '' : name).trim();
+  return LEGACY_DISH_NAMES.get(s.toLowerCase().replace(/[^a-z0-9]/g, '')) || s;
+}
+
+module.exports = { BATCH_DISHES, PASTAS, NOT_A_PORTION, LEGACY_DISH_NAMES, normName, batchDishOf, pastaOf, canonDish };
