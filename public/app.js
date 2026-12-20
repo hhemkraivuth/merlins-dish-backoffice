@@ -965,13 +965,18 @@ async function renderStock() {
     if (Array.isArray(s.categories) && s.categories.length) STOCK_CATS = s.categories;
     // Bagged meat is counted in grams as one item, so the receipts based row for the same meat is hidden.
     const bagged = new Set(stock.filter((x) => x.bags).map((x) => plainName(x.itemName)));
+    const baggedNames = stock.filter((x) => x.bags).map((x) => x.itemName);
+    const SN = window.StockNames;
     // Drinks, packaging and anything else you count by hand wins over the receipts based row of the same name, so one item
     // is never listed twice (Eden Green Apple Sparkling as 3 cans and again as 2 pieces). Ingredients keep their purchase card.
     const handCounted = new Set(stock.filter((x) => !x.bags && (x.category || catOf(x)) !== 'Ingredients').map((x) => plainName(x.itemName)));
-    ingredients = (ing.items || []).filter((i) => !bagged.has(plainName(i.name)) && !handCounted.has(plainName(i.name)));
+    // "Brisket" counted in bags is the same meat as "Beef - brisket" from the receipts, even though the names differ.
+    const sameAsBagged = (n) => baggedNames.some((b) => SN.sameWords(b, n) || SN.covers(b, n));
+    ingredients = (ing.items || []).filter((i) => !bagged.has(plainName(i.name)) && !handCounted.has(plainName(i.name)) && !sameAsBagged(i.name));
     // An ingredient tracked by purchases (brand, date, price, used oldest first) replaces its hand counted card.
     const byPurchase = new Set((ing.tracked || []).map((n) => plainName(n)));
-    stock = stock.filter((x) => x.bags || (x.category || catOf(x)) !== 'Ingredients' || !byPurchase.has(plainName(x.itemName)));
+    const trackedNames = (ing.tracked || []);
+    stock = stock.filter((x) => x.bags || (x.category || catOf(x)) !== 'Ingredients' || !(byPurchase.has(plainName(x.itemName)) || trackedNames.some((n) => SN.sameWords(n, x.itemName))));
     swaps = (await get('/api/ingredient-swaps').catch(() => ({ swaps: [] }))).swaps || [];
   } catch (err) {
     main.innerHTML = `<div class="result-card"><div class="error-item">${escapeHtml(err.message)}</div></div>`;
@@ -1168,9 +1173,19 @@ async function renderStock() {
         <input class="stock-edit-input" name="brand" placeholder="Brand" value="${escapeHtml(r.item.brand || '')}" maxlength="60" style="grid-column:1 / -1;width:auto" />
         <div style="grid-column:1 / -1;display:grid;grid-template-columns:1fr 80px;gap:8px"><input class="stock-edit-input" name="size" type="number" step="any" inputmode="decimal" placeholder="Size of one ${escapeHtml(r.unit || 'can')}, e.g. 330" value="${r.item.size || ''}" style="width:auto" /><select class="stock-edit-input" name="sizeUnit" style="width:auto">${sizeUnitOptions(r.item.sizeUnit || 'ml')}</select></div>
         ${r.cat === 'Ingredients' ? '<div id="lotsBox" style="grid-column:1 / -1"><div class="stock-meta" style="margin-bottom:4px">Bought in different brands or on sale? Log each purchase below. Cooking then uses the oldest purchase first, at the price you paid, and this hand count card is replaced by the purchases.</div><div id="lotsMount"></div></div>' : ''}
-        <div style="grid-column:1 / -1;display:flex;gap:8px"><button class="primary-button" type="submit" style="flex:1">Save</button><button class="small-button" type="button" data-cancel>Cancel</button></div>
+        <div style="grid-column:1 / -1;display:flex;gap:8px"><button class="primary-button" type="submit" style="flex:1">Save</button><button class="small-button" type="button" data-cancel>Cancel</button><button class="small-button" type="button" data-delete style="color:#b3261e;border-color:#e8b4ae">Delete</button></div>
       </form>`);
     rowEl.replaceWith(form);
+    form.querySelector('[data-delete]').addEventListener('click', async () => {
+      if (!window.confirm(`Delete ${r.name} from the Stock page? You can undo it straight after.`)) return;
+      try {
+        const out = await stockPost('/api/stock/delete', { name: r.name });
+        await renderStock();
+        const bar = el(`<div class="stock-row" style="margin:8px 0"><div class="stock-meta">${escapeHtml(out.name)} deleted.${out.purchasesLeft ? ' Its purchases are still on the Ingredients list.' : ''}</div><button type="button" class="small-button" data-undo>Undo</button></div>`);
+        const top = document.querySelector('#stockRed'); if (top) top.before(bar);
+        bar.querySelector('[data-undo]').addEventListener('click', async () => { try { await stockPost('/api/stock/delete-undo', { id: out.id }); bar.remove(); renderStock(); } catch (err) { /* shown */ } });
+      } catch (err) { /* already shown */ }
+    });
     if (form.querySelector('#lotsMount')) {
       mountLots(form.querySelector('#lotsMount'), r.name, 'g');
       form.querySelector('#lotsBox').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
