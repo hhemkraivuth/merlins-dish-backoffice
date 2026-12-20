@@ -384,6 +384,42 @@ async function undoMerge(req, res) {
   } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
 }
 
+
+// Delete a hand counted Stock item (spinach gratin: "a no for now"). The row is saved in App State (stock_deleted) so Undo brings it back.
+const DEL_KEY = 'stock_deleted';
+async function loadDeleted() { try { return JSON.parse((await require('../lib/appState').getState(DEL_KEY)) || '[]') || []; } catch (err) { return []; } }
+async function deleteStockItem(req, res) {
+  try {
+    const sheets = require('../lib/sheets'); const sc = require('../lib/stockCounts'); const { bangkokToday } = require('../lib/dates');
+    const name = String((req.body && req.body.name) || '').trim();
+    if (!name) return res.status(400).json({ error: 'Send the item name.' });
+    const row = (await sc.getAllStock()).find((i) => normKey(i.itemName) === normKey(name));
+    if (!row) return res.status(404).json({ error: `${name} is not on the Stock page.` });
+    let bags = {}; try { bags = await require('../lib/stockBags').load(); } catch (err) { /* none */ }
+    if (bags && bags[normKey(row.itemName)]) return res.status(400).json({ error: `${row.itemName} is counted in bags. Empty its bags instead of deleting it.` });
+    let purchasesLeft = 0;
+    try { const book = await require('../lib/ingredientLots').loadLotBook(bangkokToday()); purchasesLeft = book.lotsFor(row.itemName).reduce((n, l) => n + Math.max(Number(l.remaining) || 0, 0), 0); } catch (err) { /* none */ }
+    const copy = [row.itemName, row.unit, row.currentCount, row.lastUpdated || '', row.lastUpdatedBy || '', row.category || ''];
+    await sheets.deleteRowsWhere(sc.STOCK_COUNTS_TAB, (r) => normKey(r[0]) === normKey(row.itemName));
+    const log = await loadDeleted();
+    const id = 'D' + Date.now().toString(36);
+    log.push({ id, at: new Date().toISOString(), row: copy });
+    await require('../lib/appState').setState(DEL_KEY, JSON.stringify(log.slice(-30)));
+    res.json({ ok: true, id, name: row.itemName, purchasesLeft: purchasesLeft > 0 });
+  } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
+}
+async function undoDeleteStock(req, res) {
+  try {
+    const sheets = require('../lib/sheets'); const sc = require('../lib/stockCounts');
+    const log = await loadDeleted(); const id = String((req.body && req.body.id) || '');
+    const d = log.find((x) => x.id === id);
+    if (!d) return res.status(404).json({ error: 'That delete is no longer there.' });
+    if (!(await sc.getAllStock()).some((i) => normKey(i.itemName) === normKey(d.row[0]))) await sheets.appendRows(sc.STOCK_COUNTS_TAB, [d.row], { raw: true });
+    await require('../lib/appState').setState(DEL_KEY, JSON.stringify(log.filter((x) => x.id !== id)));
+    res.json({ ok: true, name: d.row[0] });
+  } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
+}
+
 const wrapInv = (fn) => async (req, res) => { const done = res.json.bind(res); res.json = (b) => { if (res.statusCode < 400) { try { require('../lib/shoppingService').invalidate(); } catch (e) { /* ignore */ } } return done(b); }; return fn(req, res); };
 
 async function hiddenList(req, res) { try { res.json({ hidden: await require('../lib/stockHidden').load() }); } catch (err) { res.status(500).json({ error: err.message }); } }
@@ -396,4 +432,4 @@ async function hiddenChange(req, res) {
   } catch (err) { res.status(500).json({ error: err.message }); }
 }
 
-module.exports = { mergeIntoStock: wrapInv(mergeIntoStock), undoMerge: wrapInv(undoMerge), hiddenList, hiddenChange, ingredientLots, addPurchase: wrapInv(addPurchase), editLot: wrapInv(editLot), deleteLot: wrapInv(deleteLot), listStock, updateStock: wrapInv(updateStock), editStockRoute: wrapInv(editStockRoute), seedPackagingRoute, listIngredientStock, countIngredientPacks: wrapInv(countIngredientPacks), listBlends, saveBlendRoute, deleteBlendRoute, setIngredientCategory, setIngredientBrand, setItemMeta: wrapInv(setItemMeta), saveBags: wrapInv(saveBags), suggestBags, addCategoryRoute, seedMeat: wrapInv(seedMeat) };
+module.exports = { deleteStockItem: wrapInv(deleteStockItem), undoDeleteStock: wrapInv(undoDeleteStock), mergeIntoStock: wrapInv(mergeIntoStock), undoMerge: wrapInv(undoMerge), hiddenList, hiddenChange, ingredientLots, addPurchase: wrapInv(addPurchase), editLot: wrapInv(editLot), deleteLot: wrapInv(deleteLot), listStock, updateStock: wrapInv(updateStock), editStockRoute: wrapInv(editStockRoute), seedPackagingRoute, listIngredientStock, countIngredientPacks: wrapInv(countIngredientPacks), listBlends, saveBlendRoute, deleteBlendRoute, setIngredientCategory, setIngredientBrand, setItemMeta: wrapInv(setItemMeta), saveBags: wrapInv(saveBags), suggestBags, addCategoryRoute, seedMeat: wrapInv(seedMeat) };
