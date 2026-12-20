@@ -247,3 +247,17 @@ test('an ingredient marked free costs 0 on that batch only', () => {
   // the next batch, with no free mark, is costed normally
   assert.ok(costBatch({ batch: batches[0], recipe, shorthand: sh, priceBook: book }).lines.find((l) => /^onion/i.test(l.name)).lineCost > 0);
 });
+
+test('matchStock: spaces, hyphens, capitals and one letter slips never split a Stock item', () => {
+  const { matchStock } = require('../lib/overheads');
+  const stock = [{ itemName: 'A&W Rootbeer', unit: 'can' }, { itemName: 'Coke Original', unit: 'can' }, { itemName: 'Coke Zero Zero', unit: 'can' }, { itemName: "Campbell's - Chicken Mushroom", unit: 'tin' }, { itemName: "Campbell's - Mushroom", unit: 'tin' }];
+  const hit = (t) => (matchStock(t, stock).hit || {}).itemName || null;
+  assert.strictEqual(hit('A&W Root Beer'), 'A&W Rootbeer');
+  assert.strictEqual(hit('a&w root-beer'), 'A&W Rootbeer');
+  assert.strictEqual(hit('A&W Rootbear'), 'A&W Rootbeer');
+  assert.strictEqual(hit('coke-original'), 'Coke Original');
+  assert.strictEqual(hit('CokeOriginal'), 'Coke Original');
+  assert.strictEqual(hit("Campbell's chicken mushroom"), "Campbell's - Chicken Mushroom");
+  assert.strictEqual(hit("Campbells - Mushroom"), "Campbell's - Mushroom");
+  assert.strictEqual(hit('Coke'), null); // three Coke items could fit, it never guesses
+});
