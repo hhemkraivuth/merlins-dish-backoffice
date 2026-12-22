@@ -867,7 +867,7 @@ function renderCookForm(container, recipe, dateInput, onLogged) {
     if (fn.edit) {
       // An ingredient the logged batch did not use stays at 0.
       if (!fn.noLines) rows.forEach((r) => { if (r.type === 'Ingredient' && !r.extra && !fn.lines.some((l) => norm(l.name) === norm(r.name))) { r.qty = 0; r.edited = true; } });
-      if (!recipe.sized && fn.yield) yieldInput.value = fn.yield;
+      if (fn.yield && (!recipe.sized || !fn.sizeCounts.length)) yieldInput.value = fn.yield;
       if (recipe.sized) fn.sizeCounts.forEach((z) => { const w = $(z.name === 'Large' ? 'lgWeight' : 'regWeight'); if (w && z.weight) w.value = z.weight; if (z.cookedWeight && $('cookedWeight')) $('cookedWeight').value = z.cookedWeight; });
     }
     if (recipe.sized) fn.sizeCounts.forEach((z) => { const box = $(z.name === 'Large' ? 'lgCount' : 'regCount'); if (box) box.value = z.count; });

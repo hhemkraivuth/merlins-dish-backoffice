@@ -177,8 +177,8 @@ function latestCounts(countRows = []) {
   return map;
 }
 
-// The two stews are sold in Regular and Large, and the two sizes are never added together.
-const SIZED_DISHES = new Set(['red wine beef stew', 'dark beer stew']);
+// The two stews and Tuscan Pork Braise are sold in Regular and Large, and the two sizes are never added together.
+const SIZED_DISHES = new Set(['red wine beef stew', 'dark beer stew', 'tuscan pork braise']);
 const sizeOfOrder = (desc) => (/\blarge\b|\blg\b/i.test(String(desc || '')) ? 'Large' : 'Regular');
 // "5r 3l" (as typed in a count) -> { Regular: 5, Large: 3 }, or null when it does not name sizes.
 function sizesFromTyped(typed) {

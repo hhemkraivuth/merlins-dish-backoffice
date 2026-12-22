@@ -6,7 +6,7 @@ const { normName } = require('../lib/priceBook');
 const { bangkokToday, parseDate } = require('../lib/dates');
 const { runBatch, handleBatch } = require('../lib/cookService');
 
-const SIZED = new Set(['Red Wine Beef Stew', 'Dark beer Stew']);
+const SIZED = new Set(['Red Wine Beef Stew', 'Dark beer Stew', 'Tuscan Pork Braise']);
 const fmtDMY = (d) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
 
 function defaultDeps() {
