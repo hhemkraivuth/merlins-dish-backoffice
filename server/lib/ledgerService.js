@@ -197,7 +197,9 @@ async function setOrderCustomer(keys, name) {
   const hits = raw.map((r, i) => ({ r, i })).filter(({ r, i }) => i > 0 && want.has(String(r[COL.key] || '').trim()));
   if (!hits.length) throw new Error('That order is no longer in the Ledger. Reload the page.');
   const lead = hits.find(({ r }) => String(r[COL.orderNo] || '').trim()) || hits[0];
-  await updateLedgerRow(String(lead.r[COL.key]).trim(), { customer: text });
+  // An item added later (from a late screenshot) can carry its own XXXXXX, and the Audit reads every Order row, so fill those too.
+  const blanks = hits.filter((h) => h !== lead && String(h.r[COL.type] || '').trim() === 'Order' && /^x{3,}$/i.test(String(h.r[COL.customer] || '').trim()));
+  for (const { r } of [lead, ...blanks]) await updateLedgerRow(String(r[COL.key]).trim(), { customer: text });
   return { name: text };
 }
 
