@@ -29,3 +29,16 @@ test('Knorr boxes of any size are counted in cubes, and never guessed', () => {
   assert.strictEqual(r.items.length, 0);
   assert.match(r.problems[0], /How many cubes/);
 });
+
+test('cold bags are a general overhead: no "which one?" message, no stock change', async () => {
+  const { processTypedReceipt } = require('../lib/cookService');
+  const moved = []; const saved = [];
+  const replies = await processTypedReceipt('24/12\noverhead\ncold bag 6x9 5pack 460thb', new Date(), {
+    stockItems: async () => [{ itemName: '6x9 cold bag - food', unit: 'pcs' }, { itemName: '6x9 cold bag - noodles', unit: 'pcs' }],
+    adjustPacks: async (...a) => moved.push(a),
+    appendOverheads: async (rows) => saved.push(...rows),
+  });
+  assert.strictEqual(saved.length, 1);
+  assert.deepStrictEqual(moved, []);
+  assert.doesNotMatch(replies.join('\n'), /could be/);
+});

@@ -364,7 +364,7 @@ async function processTypedReceipt(text, messageDate, deps) {
         stock = stock || await deps.stockItems();
         const m = matchStock(q.base, stock);
         if (m.hit) it.stockAdd = { itemName: m.hit.itemName, qty: q.qty, unit: m.hit.unit };
-        else if (m.ambiguous.length) stockNotes.push(`${it.name}: could be ${m.ambiguous.map((x) => x.itemName).join(' or ')}, so stock was not changed. Use the Stock page.`);
+        else if (m.ambiguous.length && !/cold\s*bag/i.test(it.name)) stockNotes.push(`${it.name}: could be ${m.ambiguous.map((x) => x.itemName).join(' or ')}, so stock was not changed. Use the Stock page.`); // cold bags are for everything (like foil), so never ask which
       } catch (err) { stockNotes.push(`${it.name}: stock could not be checked, so it was not changed.`); }
     }
   }
