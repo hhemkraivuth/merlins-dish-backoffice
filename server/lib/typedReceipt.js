@@ -178,6 +178,10 @@ function matchIngredient(typed, catalogue = []) {
 // "at Makro", "shop: Makro", "shopped at Tops" -> "Makro". Applies to the items below it until the next shop or date line.
 const SHOP_LINE = /^(?:shopped\s+at|shop|store|at)\s*[:\-]?\s+(\S.*)$/i;
 
+// "potato 724 30.50": the g was left off. Two bare numbers on the end, the first 100 or more, are grams and price.
+const NO_UNIT = /^(.*[a-z\u0E00-\u0E7F].*?)[\s,]+([1-9]\d{2,4})[\s,]+(\d{1,5}(?:\.\d{1,2})?)$/i;
+const noUnit = (line) => (PACK_NAME.test(line) ? null : String(line).match(NO_UNIT));
+
 // Returns { items: [{ date, shop, typedName, qty, unit, purchaseUnit, price, costPerUnit }], problems, undated }
 // undated is true when at least one item had no date line above it (the caller decides what date to use).
 function parseTypedReceipt(text, today, opts = {}) {
@@ -203,7 +207,10 @@ function parseTypedReceipt(text, today, opts = {}) {
       fxNote = fxNoteText(f.cur, f.amount, info);
       line = `${f.head} ${toBaht(f.amount, info.rate)}thb${f.suffix || ''}`;
     }
-    const it = matchItem(line);
+    let it = matchItem(line);
+    let noUnitNote = '';
+    const nu = it ? null : noUnit(line);
+    if (nu) { it = matchItem(`${nu[1]} ${nu[2]}g ${nu[3]}thb`); noUnitNote = `read ${nu[2]} as ${nu[2]}g`; }
     if (!it) return false;
     let name = it.name.replace(/[,\s]+$/, '').trim();
     // "tomato paste (Mica) 560g 12pcs": the word in brackets is the brand, it is not part of the ingredient name.
@@ -214,7 +221,7 @@ function parseTypedReceipt(text, today, opts = {}) {
     let qtyText = it.qtyText.replace(',', '.');
     let unit = (it.unitText || 'piece').toLowerCase();
     let price = num(it.price);
-    let assumed = '';
+    let assumed = noUnitNote;
     if (it.each) { const n = it.packCount || num(qtyText); price = Number((price * n).toFixed(2)); assumed = `${it.price} each x ${it.packCount || qtyText} = ${price}`; }
     // A weight with a decimal point under 10 and the letter g ("0.478g", "0.9g") is a kilo weight, not a fraction of a gram.
     const GRAM = /^(g|gm|grams?)$/;
@@ -245,6 +252,16 @@ function parseTypedReceipt(text, today, opts = {}) {
       unit = sizeUnit;
       assumed = `read ${eachWeight.text} x ${eachWeight.count} as ${qtyText}${sizeUnit}`;
     }
+    // "knorr beef 48pcs 2packs": two packs of 48 is 96 pieces, not 2.
+    let inPacks = false;
+    const per = name.match(/^(.*?)[\s,]+(\d+)\s*(?:pcs|pieces)$/i);
+    if (per && !eachWeight && !it.each && /^(packs?|boxes|box)$/.test(unit) && !PACK_NAME.test(name)) {
+      assumed = `read ${per[2]}pcs x ${qtyText} as ${Number(per[2]) * Number(qtyText)} pieces`;
+      name = per[1].trim();
+      qtyText = String(Number(per[2]) * Number(qtyText));
+      unit = 'pcs';
+      inPacks = true;
+    }
     const qty = num(qtyText);
     const pu = parsePurchaseUnit(`${qtyText}${unit}`);
     if (!pu || !(pu.qty > 0)) { problems.push(`Couldn't read the quantity in "${line}"`); return true; }
@@ -258,12 +275,12 @@ function parseTypedReceipt(text, today, opts = {}) {
       purchaseUnit: `${qtyText}${unit}`,
       assumed,
       // Plain arithmetic on what she typed ("75 each x 4", "500g x 2") is a reading, not a guess.
-      plainReading: Boolean(assumed) && Boolean(eachWeight || it.each),
+      plainReading: Boolean(assumed) && Boolean(eachWeight || it.each || inPacks),
       rawLine: String(line || '').trim(),
       fxNote,
       paidBy: currentPayer,
       brand,
-      kiloGuess: Boolean(assumed) && !eachWeight && !it.each,
+      kiloGuess: Boolean(assumed) && !eachWeight && !it.each && !inPacks,
       eachWeight,
       packCount: it.packCount || 0,
       pricesOnly,
@@ -311,7 +328,7 @@ function parseTypedReceipt(text, today, opts = {}) {
 function looksLikeTypedReceipt(text) {
   return String(text || '').split(/\r?\n/).some((l) => {
     const t = l.trim();
-    const seems = (x) => { if (matchItem(x)) return true; const f = splitForeignTail(x); return !!(f && !f.ambiguous && matchItem(`${f.head} 1thb${f.suffix || ''}`)); };
+    const seems = (x) => { if (matchItem(x) || noUnit(x)) return true; const f = splitForeignTail(x); return !!(f && !f.ambiguous && matchItem(`${f.head} 1thb${f.suffix || ''}`)); };
     if (seems(t)) return true;
     const sp = t.search(/\s/);
     return sp > 0 && DATE_LINE.test(t.slice(0, sp)) && seems(t.slice(sp).trim());

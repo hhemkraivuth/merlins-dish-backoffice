@@ -43,6 +43,13 @@ const REPEAT_TAIL = /^(.*?)[\s,]+(?:every\s+month|each\s+month|monthly|repeat(?:
 const { splitForeignTail, isAmbiguousYen } = require('./fx');
 const { paidLine } = require('./payers');
 function overheadItem(line) {
+  // "cold bag 6x9\" 5pack 92thb ea": the price is for one pack. With no count on the line it stays unread.
+  const ea = String(line).match(/^(.*?\d.*?)[\s,]*(?:\/\s*)?\b(?:ea\.?|each)$/i);
+  if (ea) {
+    const one = overheadItem(ea[1].trim());
+    const n = one && one.price != null && one.name.match(/(\d+)\s*(?:rolls?|packs?|pcs?|pieces?|boxes|box|sets?|bags?|bottles?|cans?|sheets?)$/i);
+    return n ? { ...one, price: Number((one.price * Number(n[1])).toFixed(2)) } : null;
+  }
   let repeat = false;
   const rep = String(line).match(REPEAT_TAIL);
   if (rep && rep[1].trim()) { line = rep[1].trim(); repeat = true; }

@@ -334,7 +334,7 @@ function renderReceipts() {
   const store = { get() { try { return window.localStorage.getItem(DRAFT) || ''; } catch (e) { return ''; } }, set(v) { try { if (v) window.localStorage.setItem(DRAFT, v); else window.localStorage.removeItem(DRAFT); } catch (e) { /* storage is optional */ } } };
   const failedLinesOnly = (original, replies) => {
     const bad = [];
-    for (const r of replies) { const re = /Couldn't read(?: the quantity in)? "([^"]+)"/g; let m; while ((m = re.exec(r))) bad.push(m[1]); }
+    for (const r of replies) { const re = /Couldn't read(?: the quantity in)? "(.+?)"(?=\.|$)/gm; let m; while ((m = re.exec(r))) bad.push(m[1]); }
     if (!bad.length) return '';
     const isDate = (l) => /^\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?$/.test(l);
     const isShop = (l) => /^(?:shopped\s+at|shop|store|at)\s*[:\-]?\s+\S/i.test(l);
