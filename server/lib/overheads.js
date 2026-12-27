@@ -100,7 +100,9 @@ function splitOverheads(text, today, defaultPayer = '') {
     if (!it && isAmbiguousYen(line)) { problems.push(`"${line}": a yen sign could be yen or yuan. Type the code instead, like 500jpy or 500cny`); continue; }
     if (!it) { problems.push(`Couldn't read "${line}". Write it like: pot 7lt, 2575thb`); continue; }
     if (!date) undated = true;
-    const q = isRd(category) ? splitQty(it.name) : { name: it.name, qty: '' };
+    // "cold bag 6x9 5pack": 6x9 is the size and part of the name, 5pack is how many.
+    const sized = it.name.match(/^(.*\d\s*[x×]\s*\d+["”]?)[\s,]+(\d+\s*(?:rolls?|packs?|pcs?|pieces?|boxes|box|sets?|bags?|sheets?))$/i);
+    const q = isRd(category) ? splitQty(it.name) : sized ? { name: sized[1].replace(/["”]+$/, ''), qty: sized[2].replace(/\s+/g, '') } : { name: it.name, qty: '' };
     items.push({ date: date || today, name: q.name, qty: q.qty, price: it.price, usd: it.usd, cur: it.cur, amount: it.amount, repeat: it.repeat, shop, category, ads: isAds(category), paidBy: payer });
   }
   return { found: true, rest: rest.join('\n'), items, problems, undated };

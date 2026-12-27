@@ -254,13 +254,28 @@ function parseTypedReceipt(text, today, opts = {}) {
     }
     // "knorr beef 48pcs 2packs": two packs of 48 is 96 pieces, not 2.
     let inPacks = false;
-    const per = name.match(/^(.*?)[\s,]+(\d+)\s*(?:pcs|pieces)$/i);
+    const per = name.match(/^(.*?)[\s,]+(\d+)\s*(?:cubes?|pcs|pieces)$/i);
     if (per && !eachWeight && !it.each && /^(packs?|boxes|box)$/.test(unit) && !PACK_NAME.test(name)) {
       assumed = `read ${per[2]}pcs x ${qtyText} as ${Number(per[2]) * Number(qtyText)} pieces`;
       name = per[1].trim();
       qtyText = String(Number(per[2]) * Number(qtyText));
       unit = 'pcs';
       inPacks = true;
+    }
+    // "knorr beef 24x2 2boxes": 24 small packs of 2 cubes in each box is 48 a box, 96 in all. Any box size works.
+    const box = name.match(/^(.*?)[\s,]+(\d+)\s*(?:packs?)?\s*[x×]\s*(\d+)\s*(?:cubes?|pcs|pieces)?$/i);
+    if (box && !eachWeight && !it.each && /^(packs?|boxes|box)$/.test(unit) && !PACK_NAME.test(box[1])) {
+      const total = Number(box[2]) * Number(box[3]) * Number(qtyText);
+      assumed = `read ${box[2]} x ${box[3]} x ${qtyText} as ${total} pieces`;
+      name = box[1].trim();
+      qtyText = String(total);
+      unit = 'pcs';
+      inPacks = true;
+    }
+    // Knorr boxes come in different sizes and stock counts cubes, so a box count alone is never guessed.
+    if (!inPacks && price > 0 && /knorr/i.test(name) && /beef|pork|chicken|cube/i.test(name) && /^(packs?|boxes|box)$/.test(unit)) {
+      problems.push(`Couldn't read "${line}". How many cubes are in the box? Type small packs x cubes, like knorr beef 24x2 2boxes 280thb`);
+      return true;
     }
     const qty = num(qtyText);
     const pu = parsePurchaseUnit(`${qtyText}${unit}`);

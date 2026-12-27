@@ -359,7 +359,7 @@ async function processTypedReceipt(text, messageDate, deps) {
     let stock = null;
     for (const it of oh.items) {
       if (it.ads || isRd(it.category)) continue;
-      const q = stockQty(it.name); if (!q) continue;
+      const q = stockQty(it.qty ? `${it.name} ${it.qty}` : it.name); if (!q) continue;
       try {
         stock = stock || await deps.stockItems();
         const m = matchStock(q.base, stock);

@@ -45,6 +45,9 @@ Cloud tasks cannot open the BOH page, so they append rows to the Cloud Inbox tab
 ## Receipts typed in BOH or the BOH LINE group
 Date line, shop line, then `item qty price` lines. The price is the total for the lot. `ea` or `each` means the price is per pack. The word `total` is accepted before or after the price. `undo receipt` removes the latest receipt.
 
+## Knorr cubes (Lily, told many times, never ask again)
+Stock and recipes count CUBES. The usual box is 24 small packs x 2 cubes = 48. Bigger boxes hold more packs and more cubes per pack, so it is typed on the line: `knorr beef 24x2 2boxes 280thb` (or `48pcs 2packs`). A box count with no size is kept unread, never guessed.
+
 ## Scheduled tasks (cloud, Bangkok time)
 - Publisher, hourly 07:02 to 21:02: trig_01NZEPxtVhvgiFR8DGCtBCZt
 - Hourly content review of Lily's drop: trig_01HS5CxCiCUjzsVNzuS91Vt5 (Lily set the times herself, 10, 13, 16, 19, 22)
