@@ -71,13 +71,15 @@ class LotBook {
 
   // Blends (see blends.js): a recipe name made of several stocked ingredients in fixed shares.
   setBlends(map) { this.blends = map instanceof Map ? map : new Map(); }
-  // A blend only takes over once its parts are stocked. Until then a name with purchases of its own ("Thyme" bought as
-  // plain Thyme, no lots under the two brand parts) is an ordinary ingredient, or those purchases would never be seen or used.
-  blendOf(name) {
+  // Lily buys "Thyme" and only the brand changes. Once it is bought under the blend's own name it is one stock: every brand,
+  // the parts included, oldest first. The fixed blend shares apply only to blends never bought under their own name (the wine).
+  pooledBlend(name) {
     const b = this.blends && this.blends.get(normName(name)) || null;
-    if (!b) return null;
-    const own = [...this.lots.keys()].some((k) => baseName(k) === baseName(name));
-    return own && b.parts.some((p) => !this.lots.get(normName(p.name))) ? null : b;
+    return b && this.lots.has(normName(name)) ? b : null;
+  }
+  blendOf(name) {
+    if (this.pooledBlend(name)) return null;
+    return this.blends && this.blends.get(normName(name)) || null;
   }
   isUntracked(name) { return this.untracked.has(looseKey(name)); }
   hasLots(name) { return this.lotsFor(name).length > 0; }
@@ -89,6 +91,9 @@ class LotBook {
       const base = baseName(n);
       const plain = String(n).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || n;
       if (!out.has(base) || n === plain) out.set(base, plain);
+    }
+    for (const b of (this.blends || new Map()).values()) {
+      if (this.pooledBlend(b.name)) for (const part of b.parts) out.delete(baseName(part.name));
     }
     return [...out.values()];
   }
@@ -105,7 +110,9 @@ class LotBook {
     if (exact.length && /\(/.test(String(name))) return exact;
     const base = baseName(name);
     const merged = exact.slice();
-    for (const [k, list] of this.lots) if (k !== key && baseName(k) === base) merged.push(...list);
+    const pooled = this.pooledBlend(name);
+    const parts = new Set(pooled ? pooled.parts.map((p) => baseName(p.name)) : []);
+    for (const [k, list] of this.lots) if (k !== key && (baseName(k) === base || parts.has(baseName(k)))) merged.push(...list);
     return merged.sort((a, c) => a.date - c.date || a.seq - c.seq);
   }
   // A blend is limited by whichever part runs out first: what is left of the blend = the smallest (part left / its share).

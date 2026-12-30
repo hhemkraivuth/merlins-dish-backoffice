@@ -136,6 +136,12 @@ function matchStock(base, all) {
   const want = sizesIn(base);
   const items = !want.length ? all : all.filter((i) => { const has = sizesIn(i.itemName); return !has.length || has.some((x) => want.includes(x)); });
   const b = plain(base); if (!b) return { hit: null, ambiguous: [] };
+  // Packaging is its kind and size, whatever the seller calls it: any 500ml box is the one 500ml box.
+  const kind = (n) => (/\bcups?\b/i.test(n) ? 'cup' : /\blids?\b/i.test(n) ? 'lid' : /\b(box|boxes|packaging|containers?)\b/i.test(n) ? 'box' : '');
+  if (want.length && kind(base)) {
+    const one = items.filter((i) => kind(i.itemName) === kind(base) && sizesIn(i.itemName).some((x) => want.includes(x)));
+    if (one.length === 1) return { hit: one[0], ambiguous: [] };
+  }
   const words = new Set(b.split(' '));
   // The full name first, size in brackets included, so "Packaging Cup (26oz)" is never confused with the 12oz cup.
   const full = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F]/g, '');

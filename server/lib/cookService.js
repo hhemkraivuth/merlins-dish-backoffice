@@ -539,7 +539,10 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   const unmatched = [];
   const rows = items.map((it, idx) => {
     const date = it.date || messageDate;
-    const m = matchIngredient(it.typedName, catalogue);
+    let m = matchIngredient(it.typedName, catalogue);
+    // A box or cup the Stock page knows by kind and size is logged under that name, so its price history stays in one place.
+    const sa = stockAdd.get(idx);
+    if (!m.name && sa && !sa.create && /\d\s*(ml|oz)\b/i.test(sa.itemName) && /\b(box|packaging|cup|lid)/i.test(sa.itemName)) m = { name: sa.itemName };
     const remarks = [deps.typedVia || 'Typed in LINE', `Receipt ${receiptId}`];
     if (m.fuzzy) { it.spelled = `${it.typedName} → ${m.name}`; remarks.push(`read "${it.typedName}" as ${m.name}`); }
     if (!m.name) {
