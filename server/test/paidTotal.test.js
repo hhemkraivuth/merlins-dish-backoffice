@@ -62,3 +62,10 @@ test('a box of the same size is the same box whatever it is called', () => {
   assert.strictEqual(matchStock('box 500ml', rows).hit.itemName, 'Packaging 500ml');
   assert.strictEqual(matchStock('600ml carb box', rows).hit.itemName, 'Packaging Box (carb600ml)');
 });
+
+test('an ads line keeps who paid it', () => {
+  const { splitOverheads, overheadRows } = require('../lib/overheads');
+  const r = splitOverheads('27/12/2026\nmeta ads\nmeta ads, 403.26thb', today, 'Kay');
+  assert.strictEqual(r.items[0].paidBy, 'Kay');
+  assert.strictEqual(overheadRows(r.items)[0][6], 'Kay');
+});

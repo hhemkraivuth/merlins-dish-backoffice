@@ -188,7 +188,7 @@ let receiptRowsShown = [];
 function receiptLogTable(log) {
   receiptRowsShown = log.rows;
   const shops = log.byShop.length ? `<details class="sum-more"><summary>Spend by shop</summary>${log.byShop.map((x) => `<div class="sum-row"><span>${escapeHtml(x.shop)}</span><span>${money(x.amount)}</span></div>`).join('')}</details>` : '';
-  const rows = log.rows.map((r, n) => `<tr data-rc-row="${n}"><td>${escapeHtml(dmyShort(r.date))}</td><td>${escapeHtml(r.item)}${r.type !== 'Ingredient' ? `<small>${escapeHtml(r.type)}${r.category && r.type === 'Overhead' ? ', ' + escapeHtml(r.category) : ''}</small>` : ''}</td><td>${escapeHtml(r.qty)}</td><td class="r">${num2(r.price)}</td><td>${escapeHtml(r.shop)}${r.type === 'Ads' ? '' : `<small>Paid by ${escapeHtml(r.paidBy || 'Lily')}</small>`}</td><td>${r.type === 'Ingredient' || r.type === 'R&D' ? '' : repeatButton(r)}<div style="display:flex;gap:4px;margin-top:4px"><button type="button" class="stock-count-button" data-rc-edit="${n}">Edit</button><button type="button" class="stock-count-button" data-rc-del="${n}">Delete</button></div></td></tr>`).join('');
+  const rows = log.rows.map((r, n) => `<tr data-rc-row="${n}"><td>${escapeHtml(dmyShort(r.date))}</td><td>${escapeHtml(r.item)}${r.type !== 'Ingredient' ? `<small>${escapeHtml(r.type)}${r.category && r.type === 'Overhead' ? ', ' + escapeHtml(r.category) : ''}</small>` : ''}</td><td>${escapeHtml(r.qty)}</td><td class="r">${num2(r.price)}</td><td>${escapeHtml(r.shop)}<small>Paid by ${escapeHtml(r.paidBy || 'Lily')}</small></td><td>${r.type === 'Ingredient' || r.type === 'R&D' ? '' : repeatButton(r)}<div style="display:flex;gap:4px;margin-top:4px"><button type="button" class="stock-count-button" data-rc-edit="${n}">Edit</button><button type="button" class="stock-count-button" data-rc-del="${n}">Delete</button></div></td></tr>`).join('');
   return `${shops}<div class="log-scroll"><table class="log-table"><thead><tr><th>Date</th><th>Item</th><th>How many</th><th class="r">฿</th><th>Where</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -304,7 +304,7 @@ function renderReceipts() {
         ${isIng ? '' : typeSel}
         ${fld('Price ฿', 'price', String(r.price), 80)}
         ${fld('Where', 'shop', r.shop, 110)}
-        ${r.type === 'Ads' ? '' : `<label style="display:flex;flex-direction:column;font-size:12px;color:#777;gap:2px">Paid by<select class="select" data-f="paidBy" style="padding:6px 8px">${['Lily', 'Kay', "Merlin's pocket"].map((k) => `<option${k === (r.paidBy || 'Lily') ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`}
+        <label style="display:flex;flex-direction:column;font-size:12px;color:#777;gap:2px">Paid by<select class="select" data-f="paidBy" style="padding:6px 8px">${['Lily', 'Kay', "Merlin's pocket"].map((k) => `<option${k === (r.paidBy || 'Lily') ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
         <button type="button" class="stock-count-button" data-rc-save="${n}">Save</button><button type="button" class="stock-count-button" data-rc-cancel="1">Cancel</button>
         <div data-rc-msg style="flex-basis:100%;font-size:13px;color:#b3261e;white-space:pre-wrap"></div></div></td>`);
       tr.after(form);
