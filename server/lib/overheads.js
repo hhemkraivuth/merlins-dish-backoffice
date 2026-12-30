@@ -133,6 +133,10 @@ function oneOff(a, b) {
 function matchStock(base, items) {
   const b = plain(base); if (!b) return { hit: null, ambiguous: [] };
   const words = new Set(b.split(' '));
+  // The full name first, size in brackets included, so "Packaging Cup (26oz)" is never confused with the 12oz cup.
+  const full = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F]/g, '');
+  const same = items.filter((i) => full(i.itemName) === full(base));
+  if (same.length === 1) return { hit: same[0], ambiguous: [] };
   const exact = items.filter((i) => plain(i.itemName) === b);
   if (exact.length === 1) return { hit: exact[0], ambiguous: [] };
   // the same letters with the spaces or hyphens in a different place

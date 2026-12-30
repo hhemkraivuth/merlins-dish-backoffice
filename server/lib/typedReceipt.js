@@ -46,8 +46,12 @@ function expandMultipack(t, out) {
 
 // Packaging is bought by the piece, and the size is part of what it is: "packaging box 1500ml x 50, 226" is 50 boxes of 1500ml, not 75000ml.
 const PACK_NAME = /\b(packaging|box|boxes|cup|cups|lid|lids|container|containers|bowl|bowls|sleeve|sleeves|carton|cartons|sticker|stickers|label|labels)\b/i;
-function packSize(t) {
+// "12x25pcs" or "12 packs of 25 pcs": 12 packs of 25, so 300 pieces. With "ea" the price is for one pack.
+const PACKS_OF = /(?<![\d.,])(\d+)\s*(?:packs?\s*(?:of|[x×])|[x×])\s*(\d+)\s*(?:pcs|pieces|sets?)(?![a-z])/i;
+function packSize(t, pack) {
   if (!PACK_NAME.test(t)) return t;
+  const po = t.match(PACKS_OF);
+  if (po) { if (pack) pack.count = Number(po[1]); return t.replace(po[0], `${Number(po[1]) * Number(po[2])}pcs`); }
   const SZ = '(ml|l|ltr|oz|cm)';
   return t
     .replace(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${SZ}\\s*[x×]\\s*(\\d+)(?![\\d.,a-z])`, 'i'), '$1$2 $3pcs')
@@ -55,8 +59,8 @@ function packSize(t) {
 }
 function matchItem(line) {
   const packaging = PACK_NAME.test(String(line || ''));
-  let t = packSize(String(line || '').trim());
   const pack = {};
+  let t = packSize(String(line || '').trim(), pack);
   t = packaging ? t : expandMultipack(t, pack);
   // "454g x4 total 558thb" / "454g x4 558thb total": the word total says the price is for the whole lot, which is how a bare price is read anyway.
   // Only a price at the very end counts, so a product with Total in its name (Total 0% yoghurt) is left alone.
@@ -182,6 +186,31 @@ const SHOP_LINE = /^(?:shopped\s+at|shop|store|at)\s*[:\-]?\s+(\S.*)$/i;
 const NO_UNIT = /^(.*[a-z\u0E00-\u0E7F].*?)[\s,]+([1-9]\d{2,4})[\s,]+(\d{1,5}(?:\.\d{1,2})?)$/i;
 const noUnit = (line) => (PACK_NAME.test(line) ? null : String(line).match(NO_UNIT));
 
+// "paid 1871.60" under a shop's lines: what was really paid after campaign discounts. It is shared over those lines by their listed
+// prices, so each item's cost per piece is the real one. "paid by kay" (who paid) is a different line.
+const PAID_TOTAL = /^(?:total\s+paid|i\s+paid|paid(?:\s+total)?)\s*[:\-=]?\s*฿?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?(?:\s+in\s+total)?$/i;
+
+// Changes the block's prices to their share of what was paid. Returns a problem text when the amount cannot be right.
+function sharePaid(block, paid, line) {
+  if (!block.length) return `"${line}": there are no item lines above it to share it over`;
+  const listed = Number(block.reduce((a, it) => a + it.price, 0).toFixed(2));
+  if (!(listed > 0) || !(paid > 0) || paid < listed * 0.2 || paid > listed * 1.5) {
+    return `"${line}" is too far from the listed total of ${listed}, so these ${block.length} lines were logged at their listed prices. Send "undo receipt" and check the amounts`;
+  }
+  let left = Math.round(paid * 100);
+  block.forEach((it, i) => {
+    const cents = i === block.length - 1 ? left : Math.round((it.price / listed) * paid * 100);
+    left -= cents;
+    const pu = parsePurchaseUnit(it.purchaseUnit);
+    it.listedPrice = it.price;
+    it.paidTotal = paid;
+    it.listedTotal = listed;
+    it.price = cents / 100;
+    it.costPerUnit = Number((it.price / pu.qty).toFixed(5));
+  });
+  return '';
+}
+
 // Returns { items: [{ date, shop, typedName, qty, unit, purchaseUnit, price, costPerUnit }], problems, undated }
 // undated is true when at least one item had no date line above it (the caller decides what date to use).
 function parseTypedReceipt(text, today, opts = {}) {
@@ -192,6 +221,18 @@ function parseTypedReceipt(text, today, opts = {}) {
   let currentShop = '';
   let undated = false;
   let pricesOnly = false;
+
+  // The lines since the last date or shop line, and the "paid" total typed for them.
+  let blockStart = 0;
+  let blockPaid = null;
+  function closeBlock() {
+    if (blockPaid) {
+      const bad = sharePaid(items.slice(blockStart), blockPaid.amount, blockPaid.line);
+      if (bad) problems.push(bad);
+    }
+    blockPaid = null;
+    blockStart = items.length;
+  }
 
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
@@ -306,10 +347,13 @@ function parseTypedReceipt(text, today, opts = {}) {
   }
 
   for (const line of lines) {
+    const pt = line.match(PAID_TOTAL);
+    if (pt) { blockPaid = { amount: Number(pt[1].replace(/,/g, '')), line }; continue; }
     const pl = paidLine(line);
     if (pl) { if (pl.who) currentPayer = pl.who; else problems.push(`"${pl.bad}": say who paid as Lily, Kay or Merlin's pocket`); continue; }
     if (/^(prices only|no stock)$/i.test(line)) { pricesOnly = true; continue; }
     if (DATE_LINE.test(line)) {
+      closeBlock();
       pricesOnly = false;
       const d = parseDate(line, today);
       if (!d) problems.push(`"${line}" doesn't look like a valid date`);
@@ -320,6 +364,7 @@ function parseTypedReceipt(text, today, opts = {}) {
     if (firstSpace > 0 && DATE_LINE.test(line.slice(0, firstSpace))) {
       const d = parseDate(line.slice(0, firstSpace), today);
       if (!d) { problems.push(`"${line.slice(0, firstSpace)}" doesn't look like a valid date`); continue; }
+      closeBlock();
       currentDate = d;
       currentShop = '';
       pricesOnly = false;
@@ -332,9 +377,10 @@ function parseTypedReceipt(text, today, opts = {}) {
     }
     if (addItem(line)) continue;
     const sh = line.match(SHOP_LINE);
-    if (sh) { currentShop = sh[1].trim(); continue; }
+    if (sh) { closeBlock(); currentShop = sh[1].trim(); continue; }
     problems.push(`Couldn't read "${line}"`);
   }
+  closeBlock();
 
   return { items, problems, undated };
 }

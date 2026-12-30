@@ -548,6 +548,7 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
     }
     if (it.fxNote) remarks.push(it.fxNote);
     if (it.brand) remarks.push(`Brand: ${it.brand}`);
+    if (it.listedPrice !== undefined) remarks.push(`Listed ${it.listedPrice}, share of ${it.paidTotal} paid`);
     if (it.assumed) remarks.push(it.assumed);
     if (it.assumed && it.rawLine) remarks.push(`Typed: "${it.rawLine}"`);
     if (stockAdd.has(idx)) remarks.push(`Stock +${stockAdd.get(idx).qty} ${stockAdd.get(idx).itemName}`);
@@ -629,6 +630,11 @@ async function processIngredientReceipt(text, messageDate, deps, receiptId = new
   if (packLinesEarly.length) replies.push(packLinesEarly.join('\n'));
   if (meatBagLines.length) replies.push(`Meat cards:\n${meatBagLines.map((l) => `• ${l}`).join('\n')}`);
   if (packLines.length) replies.push(`Unopened packs:\n${packLines.map((l) => `• ${l}`).join('\n')}`);
+  const shared = items.filter((it) => it.listedPrice !== undefined);
+  if (shared.length) {
+    const each = (it) => { const pu = parsePurchaseUnit(it.purchaseUnit) || {}; return `• ${it.typedName}: listed ${baht(it.listedPrice)}, you paid ${baht(it.price)}, ${baht(it.costPerUnit)} per ${pu.unit || 'unit'}`; };
+    replies.push(`Discount shared by listed price:\n${shared.map(each).join('\n')}`);
+  }
   const spelled = items.filter((it) => it.spelled);
   if (spelled.length) replies.push(`I corrected the spelling:\n${spelled.map((it) => `• ${it.spelled}`).join('\n')}\nIf one is wrong, tell me and I will fix the row.`);
   const per = (it) => `• ${it.typedName}: ${it.assumed}. Now ${baht(it.costPerUnit)} per ${(parsePurchaseUnit(it.purchaseUnit) || {}).unit || 'unit'}.`;
