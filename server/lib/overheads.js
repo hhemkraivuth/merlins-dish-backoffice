@@ -130,7 +130,11 @@ function oneOff(a, b) {
   }
   return d + (a.length - i) + (b.length - j) <= 1;
 }
-function matchStock(base, items) {
+// The sizes written in a name ("Packaging Box (carb600ml)" is 600ml). Two different sizes are never the same item.
+const sizesIn = (n) => (String(n || '').toLowerCase().match(/\d+(?:\.\d+)?\s*(?:ml|oz|cm|kg|g|l)(?![a-z])/g) || []).map((x) => x.replace(/\s+/g, ''));
+function matchStock(base, all) {
+  const want = sizesIn(base);
+  const items = !want.length ? all : all.filter((i) => { const has = sizesIn(i.itemName); return !has.length || has.some((x) => want.includes(x)); });
   const b = plain(base); if (!b) return { hit: null, ambiguous: [] };
   const words = new Set(b.split(' '));
   // The full name first, size in brackets included, so "Packaging Cup (26oz)" is never confused with the 12oz cup.

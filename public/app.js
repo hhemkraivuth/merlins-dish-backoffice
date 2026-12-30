@@ -970,9 +970,12 @@ async function renderStock() {
     // Drinks, packaging and anything else you count by hand wins over the receipts based row of the same name, so one item
     // is never listed twice (Eden Green Apple Sparkling as 3 cans and again as 2 pieces). Ingredients keep their purchase card.
     const handCounted = new Set(stock.filter((x) => !x.bags && (x.category || catOf(x)) !== 'Ingredients').map((x) => plainName(x.itemName)));
+    // "A&W Root Beer" on a receipt is the "A&W Rootbeer" counted by hand: spaces never make it a second card.
+    const squashName = (n) => plainName(n).replace(/[^a-z0-9฀-๿]/g, '');
+    const handSquashed = new Set([...handCounted].map(squashName));
     // "Brisket" counted in bags is the same meat as "Beef - brisket" from the receipts, even though the names differ.
     const sameAsBagged = (n) => baggedNames.some((b) => SN.sameWords(b, n) || SN.covers(b, n));
-    ingredients = (ing.items || []).filter((i) => !bagged.has(plainName(i.name)) && !handCounted.has(plainName(i.name)) && !sameAsBagged(i.name));
+    ingredients = (ing.items || []).filter((i) => !bagged.has(plainName(i.name)) && !handCounted.has(plainName(i.name)) && !handSquashed.has(squashName(i.name)) && !sameAsBagged(i.name));
     // An ingredient tracked by purchases (brand, date, price, used oldest first) replaces its hand counted card.
     const byPurchase = new Set((ing.tracked || []).map((n) => plainName(n)));
     const trackedNames = (ing.tracked || []);

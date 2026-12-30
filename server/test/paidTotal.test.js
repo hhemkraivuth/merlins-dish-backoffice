@@ -32,3 +32,17 @@ test('a cup size finds its own row on the Stock page', () => {
     assert.strictEqual(m.hit.itemName, rows[0]);
   }
 });
+
+test('a different size is never the same Stock item', () => {
+  const { matchStock } = require('../lib/overheads');
+  const rows = ['Packaging 360ml', 'Packaging 500ml', 'Packaging Box (carb600ml)'].map((itemName) => ({ itemName }));
+  assert.strictEqual(matchStock('500ml packaging box', rows).hit.itemName, 'Packaging 500ml');
+});
+
+test('purchases under a blend name are used until the blend parts are stocked', () => {
+  const { LotBook } = require('../lib/ingredientLots');
+  const rows = [['Lot ID', 'Ingredient', 'Date', 'Source', 'Qty', 'Unit', 'Remaining', 'Total'], ['L1', 'Thyme', '13/12/2026', 'Receipt', 100, 'g', 100, 105]];
+  const book = new LotBook(rows, [], today);
+  book.setBlends(new Map([['thyme', { name: 'Thyme', parts: [{ name: 'Thyme - ง่วนสูน', share: 0.625 }, { name: 'Thyme - McCormick', share: 0.375 }] }]]));
+  assert.strictEqual(book.totalRemaining('Thyme'), 100);
+});

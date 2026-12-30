@@ -71,7 +71,14 @@ class LotBook {
 
   // Blends (see blends.js): a recipe name made of several stocked ingredients in fixed shares.
   setBlends(map) { this.blends = map instanceof Map ? map : new Map(); }
-  blendOf(name) { return this.blends && this.blends.get(normName(name)) || null; }
+  // A blend only takes over once its parts are stocked. Until then a name with purchases of its own ("Thyme" bought as
+  // plain Thyme, no lots under the two brand parts) is an ordinary ingredient, or those purchases would never be seen or used.
+  blendOf(name) {
+    const b = this.blends && this.blends.get(normName(name)) || null;
+    if (!b) return null;
+    const own = [...this.lots.keys()].some((k) => baseName(k) === baseName(name));
+    return own && b.parts.some((p) => !this.lots.get(normName(p.name))) ? null : b;
+  }
   isUntracked(name) { return this.untracked.has(looseKey(name)); }
   hasLots(name) { return this.lotsFor(name).length > 0; }
   // One entry per ingredient: "Tomato paste (Brand A)" and "(Brand B)" are both listed as "Tomato paste".
