@@ -3,7 +3,7 @@
 const svc = require('../lib/ledgerService');
 const lineApi = require('../lib/lineApi');
 const { formatDMY, parseDate } = require('../lib/dates');
-const { withHistory } = require('../lib/history');
+const { withHistory, liveOnly } = require('../lib/history');
 const borrowedLib = require('../lib/borrowed');
 const drive = require('../lib/driveImport');
 
@@ -68,7 +68,7 @@ async function summary(req, res) {
     const borrowed = await borrowedLib.loadBorrowed();
     const bank = await borrowedLib.loadBank();
     const bankNow = require('../lib/bankEstimate').estimate(bank, daily, monthly, borrowed);
-    res.json({ bank, bankNow, daily: (daily || []).map(shape), weekly: weekly.map(shape), monthly: monthly.map(shape), profit: withHistory(monthly).map((m) => shape({ ...m, borrowed: borrowed.get(m.key) ?? null })) });
+    res.json({ bank, bankNow, daily: liveOnly(daily).map(shape), weekly: liveOnly(weekly).map(shape), monthly: liveOnly(monthly).map(shape), profit: withHistory(monthly).map((m) => shape({ ...m, borrowed: borrowed.get(m.key) ?? null })) });
   } catch (err) { fail(res, err); }
 }
 

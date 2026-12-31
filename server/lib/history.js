@@ -47,4 +47,8 @@ function withHistory(live) {
   return [...older, ...live.filter((p) => p.key > MASTER_LAST_MONTH)];
 }
 
-module.exports = { historyMonths, withHistory, HISTORY };
+// The daily, weekly and monthly tables start on 01/10/2026 too. A week that runs into October stays.
+const LIVE_FROM = utc(2026, 10, 1);
+const liveOnly = (periods) => (periods || []).filter((p) => (p.to || p.from) >= LIVE_FROM);
+
+module.exports = { historyMonths, withHistory, liveOnly, HISTORY };
