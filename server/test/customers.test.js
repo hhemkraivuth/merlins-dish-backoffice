@@ -12,11 +12,11 @@ test('phones are normalised the same way as the order app', () => {
   assert.strictEqual(normalisePhone('12'), null);
 });
 
-test('a new customer is appended with one order and the phone kept as text', () => {
+test('a new customer is appended with 2 points and the phone kept as text', () => {
   const plan = planCustomerWrite([HEAD], { phone: '081 565 6584', name: 'Jong', address: 'The Address Asoke', dmy: '19/11/2026' });
   assert.strictEqual(plan.action, 'append');
   assert.strictEqual(plan.row[0], "'0815656584");
-  assert.deepStrictEqual([plan.row[1], plan.row[2], plan.row[3], plan.row[7]], ['Jong', 1, '19/11/2026', 'The Address Asoke']);
+  assert.deepStrictEqual([plan.row[1], plan.row[2], plan.row[3], plan.row[7]], ['Jong', 2, '19/11/2026', 'The Address Asoke']);
 });
 
 test('a returning customer gets one more order and a changed address clears the old map pin', () => {
@@ -122,4 +122,15 @@ test('hand typed pin and rider note are saved, an address change without a pin c
   const edit2 = planCustomerEdit(rows, { row: 2, expectPhone: '0815656584', name: 'Jong', phone: '0815656584', orders: 2, lastOrder: '10/11/2026', address: 'Changed', note: 'Lift B', pin: '13.75, 100.57' });
   assert.strictEqual(edit2.cells.find((c) => c.range === 'Customers!F2').values[0][0], 13.75);
   assert.strictEqual(planCustomerEdit(rows, { row: 2, expectPhone: '0815656584', phone: '0815656584', orders: 2, pin: '' }).cells.find((c) => c.range === 'Customers!G2').values[0][0], '');
+});
+
+test('a new customer starts at 2 points but counts as one order', () => {
+  const head = [...HEAD, 'Welcome stamp'];
+  const plan = planCustomerWrite([head], { phone: '081 111 2222', name: 'New', dmy: '31/12/2026' });
+  assert.strictEqual(plan.count, 2);
+  assert.strictEqual(plan.row[9], 1);
+  const list = buildCustomerList([head, ["0811112222", 'New', '2', '31/12/2026', '', '', '', '', '', '1']]);
+  assert.strictEqual(list[0].orders, 2);
+  assert.strictEqual(list[0].bought, 1);
+  assert.strictEqual(summarise(list).repeat, 0);
 });

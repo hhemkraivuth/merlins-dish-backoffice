@@ -351,7 +351,7 @@ $('manGo').addEventListener('click', async () => {
   manSay('Adding…');
   try {
     const r = await call('/api/ledger/manual-orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: $('manText').value }) });
-    const crmNote = (c) => (!c ? '' : c.saved ? (c.redeemed ? `. Reward redeemed, points reset to 0` : `. Customer saved, now ${c.count} ${c.count === 1 ? 'order' : 'orders'}`) + (c.pinCleared ? ' (the address changed, so the old map pin was cleared. Add a pin line to set a new one)' : '') : `. Customer NOT saved to the CRM (${c.why})`);
+    const crmNote = (c) => (!c ? '' : c.saved ? (c.redeemed ? `. Reward redeemed, points reset to 0` : `. Customer saved, now ${c.count} ${c.count === 1 ? 'point' : 'points'}`) + (c.pinCleared ? ' (the address changed, so the old map pin was cleared. Add a pin line to set a new one)' : '') : `. Customer NOT saved to the CRM (${c.why})`);
     const riderNote = (o) => (o.rider === null || o.rider === undefined ? '' : `. Rider fee ฿${baht(o.rider)} logged`);
     const phoneNote = (o) => (o.noPhone && !o.crm ? `. No phone line, so this customer was NOT saved to the Customers page. Type the order again with a phone line to add them` : '');
     const lines = r.added.map((o) => `Added ${o.date} ${o.name}, ฿${baht(o.total)} (${o.ref})${crmNote(o.crm)}${phoneNote(o)}${riderNote(o)}\n${(o.listed || []).join('\n')}${o.stock && o.stock.length ? `\nStock: ${o.stock.join(', ')}` : ''}`)

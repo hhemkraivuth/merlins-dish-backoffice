@@ -31,6 +31,7 @@ const HEADERS = {
   lng: ['last lng'],
   address: ['last address'],
   note: ['last rider note'],
+  bonus: ['welcome stamp'],
 };
 const FALLBACK = { phone: 0, name: 1, count: 2, date: 3, lineId: 4 };
 
@@ -67,11 +68,12 @@ function buildCustomerList(values, todayMs) {
     const phone = normalisePhone(cell(row, L.phone));
     const name = cell(row, L.name);
     if (!phone && !name) continue;
-    const orders = Number(cell(row, L.count)) || 0;
+    const orders = Number(cell(row, L.count)) || 0; // points on the ladder
+    const bought = Math.max(0, orders - (Number(cell(row, L.bonus)) || 0)); // real orders, without the welcome stamp
     const last = cell(row, L.date);
     const t = dmyToTime(last);
     list.push({
-      row: ri + 2, phone: phone || cell(row, L.phone), name, orders, lastOrder: last,
+      row: ri + 2, phone: phone || cell(row, L.phone), name, orders, bought, lastOrder: last,
       daysSince: t === null || todayMs === undefined ? null : Math.max(0, Math.round((todayMs - t) / 86400000)),
       address: cell(row, L.address), note: cell(row, L.note), hasLine: !!cell(row, L.lineId),
       lat: cell(row, L.lat), lng: cell(row, L.lng), hasPin: cell(row, L.lat) !== '' && cell(row, L.lng) !== '' && !Number.isNaN(Number(cell(row, L.lat))) && !Number.isNaN(Number(cell(row, L.lng))),
@@ -83,14 +85,14 @@ function buildCustomerList(values, todayMs) {
 
 function summarise(list) {
   const n = list.length;
-  const repeat = list.filter((c) => c.orders >= 2).length;
+  const repeat = list.filter((c) => c.bought >= 2).length;
   return {
     customers: n,
     repeat,
     repeatPct: n ? Math.round((repeat / n) * 100) : 0,
     rewardReady: list.filter((c) => c.canLow || c.canHigh).length,
     nearReward: list.filter((c) => c.orders === TIER_LOW - 1 || c.orders === TIER_HIGH - 1).length,
-    lapsed: list.filter((c) => c.daysSince !== null && c.daysSince > 30 && c.orders >= 2).length,
+    lapsed: list.filter((c) => c.daysSince !== null && c.daysSince > 30 && c.bought >= 2).length,
     onLine: list.filter((c) => c.hasLine).length,
     withAddress: list.filter((c) => c.address).length,
   };
@@ -127,12 +129,13 @@ function planCustomerWrite(values, { phone: rawPhone, name, address, dmy, redeem
     const row = new Array(L.width).fill('');
     row[L.phone] = "'" + phone;
     row[L.name] = name || '';
-    row[L.count] = 1;
+    row[L.count] = 2; // every first direct order counts double, same as the order app
+    if (L.bonus >= 0) row[L.bonus] = 1;
     row[L.date] = dmy;
     if (L.address >= 0) row[L.address] = address || '';
     if (pin) { if (L.lat >= 0) row[L.lat] = pin.lat; if (L.lng >= 0) row[L.lng] = pin.lng; }
     if (note && L.note >= 0) row[L.note] = note;
-    return { action: 'append', phone, row, count: 1 };
+    return { action: 'append', phone, row, count: 2 };
   }
   const row = values[idx + 1];
   const prior = Number(cell(row, L.count)) || 0;
@@ -145,6 +148,7 @@ function planCustomerWrite(values, { phone: rawPhone, name, address, dmy, redeem
   const put = (key, v) => { if (L[key] >= 0) cells.push({ range: `Customers!${colLetter(L[key])}${sheetRow}`, values: [[v]] }); };
   if (name) put('name', name);
   put('count', count);
+  if (tier) put('bonus', '');
   const lastT = dmyToTime(cell(row, L.date));
   if (lastT === null || (orderTime !== null && orderTime >= lastT)) put('date', dmy);
   let pinCleared = false;
@@ -246,6 +250,7 @@ function planMerge(values, { keepRow, dropRow, expectKeepPhone, expectDropPhone,
   if (!cell(keep, L.phone)) put('phone', "'" + (normalisePhone(cell(drop, L.phone)) || ''));
   put('name', cell(keep, L.name) || cell(drop, L.name));
   put('count', total);
+  put('bonus', (Number(cell(keep, L.bonus)) || 0) + (Number(cell(drop, L.bonus)) || 0) || '');
   put('date', latest);
   put('lineId', cell(keep, L.lineId) || cell(drop, L.lineId));
   if (useDropAddr) { put('address', cell(drop, L.address)); put('lat', cell(drop, L.lat)); put('lng', cell(drop, L.lng)); }

@@ -15,14 +15,14 @@ const KEEP = {
   all: () => true,
   ready: (c) => c.canLow || c.canHigh,
   near: (c) => c.orders === 4 || c.orders === 9,
-  repeat: (c) => c.orders >= 2,
-  lapsed: (c) => c.daysSince !== null && c.daysSince > 30 && c.orders >= 2,
+  repeat: (c) => c.bought >= 2,
+  lapsed: (c) => c.daysSince !== null && c.daysSince > 30 && c.bought >= 2,
   noaddr: (c) => !c.address,
 };
 const dateKey = (c) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(c.lastOrder || ''); return m ? +m[3] * 10000 + +m[2] * 100 + +m[1] : 0; };
 const SORTS = {
   name: (c) => (c.name || '').toLowerCase(),
-  orders: (c) => c.orders,
+  orders: (c) => c.bought,
   lastOrder: dateKey,
   daysSince: (c) => (c.daysSince === null ? 1e9 : c.daysSince),
 };
@@ -53,7 +53,7 @@ function draw() {
   const list = rows();
   const th = (k, l, num) => `<th class="${num ? 'num' : ''}" data-s="${k}">${l}${sortKey === k ? (sortDir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
   $('tbl').innerHTML = `<thead><tr>${th('name', 'Name')}<th>Phone</th>${th('orders', 'Orders', true)}<th>Points</th><th>Reward</th>${th('lastOrder', 'Last order')}${th('daysSince', 'Days ago', true)}<th>Address</th><th>LINE</th><th></th></tr></thead><tbody>${
-    list.length ? list.map((c) => `<tr><td>${esc(c.name) || '<span class="tag">no name</span>'}</td><td>${esc(c.phone)}</td><td class="num">${c.orders}</td><td class="dots">${dots(c.orders)}</td><td><span class="tag ${c.canLow || c.canHigh ? 'ready' : ''}">${esc(c.status)}</span></td><td>${esc(c.lastOrder)}</td><td class="num">${c.daysSince === null ? '' : c.daysSince}</td><td class="addr">${esc(c.address) || '<span class="tag warn">none</span>'}${c.hasPin ? '' : ' <span class="tag warn">no pin</span>'}${c.note ? `<br><span class="why" style="margin:0">Note: ${esc(c.note)}</span>` : ''}</td><td>${c.hasLine ? 'Yes' : ''}</td><td><button class="editbtn" type="button" data-edit="${c.row}">Edit</button></td></tr>`).join('') : '<tr><td colspan="10">Nobody matches.</td></tr>'
+    list.length ? list.map((c) => `<tr><td>${esc(c.name) || '<span class="tag">no name</span>'}</td><td>${esc(c.phone)}</td><td class="num">${c.bought}</td><td class="dots">${dots(c.orders)}</td><td><span class="tag ${c.canLow || c.canHigh ? 'ready' : ''}">${esc(c.status)}</span></td><td>${esc(c.lastOrder)}</td><td class="num">${c.daysSince === null ? '' : c.daysSince}</td><td class="addr">${esc(c.address) || '<span class="tag warn">none</span>'}${c.hasPin ? '' : ' <span class="tag warn">no pin</span>'}${c.note ? `<br><span class="why" style="margin:0">Note: ${esc(c.note)}</span>` : ''}</td><td>${c.hasLine ? 'Yes' : ''}</td><td><button class="editbtn" type="button" data-edit="${c.row}">Edit</button></td></tr>`).join('') : '<tr><td colspan="10">Nobody matches.</td></tr>'
   }</tbody>`;
   $('status').textContent = `Showing ${list.length} of ${DATA.list.length} customers.`;
 }
@@ -85,7 +85,7 @@ function openEditor(row) {
     <div class="grid">
       <div><label>Name</label><input id="edName" value="${v('name')}" /></div>
       <div><label>Phone (the order app finds people by this)</label><input id="edPhone" inputmode="tel" value="${v('phone')}" /></div>
-      <div><label>Orders (points)</label><input id="edOrders" type="number" min="0" max="99" value="${c ? c.orders : 0}" /></div>
+      <div><label>Points</label><input id="edOrders" type="number" min="0" max="99" value="${c ? c.orders : 0}" /></div>
       <div><label>Last order date (D/M/YYYY)</label><input id="edDate" value="${v('lastOrder')}" placeholder="19/11/2026" /></div>
       <div style="grid-column:1/-1"><label>Address</label><input id="edAddr" value="${v('address')}" /></div>
       <div style="grid-column:1/-1"><label>Rider note (shown to the customer's rider on their next order)</label><input id="edNote" value="${v('note')}" /></div>
@@ -95,7 +95,7 @@ function openEditor(row) {
     <div class="row"><button id="edSave" type="button">${c ? 'Save changes' : 'Add customer'}</button><button id="edCancel" type="button">Cancel</button></div>
     ${c && others.length ? `<div class="merge"><b>Merge another customer into this one</b>
       <p class="why" style="margin:4px 0 8px">Use this for the same person listed twice. The other row is emptied and its orders are added here (change the total if they should not be added).</p>
-      <div class="grid"><div><label>Merge in</label><select id="mgWho">${others.map((o) => `<option value="${o.row}" data-orders="${o.orders}" data-phone="${esc(o.phone)}">${esc(o.name || 'no name')}, ${esc(o.phone)}, ${o.orders} orders</option>`).join('')}</select></div>
+      <div class="grid"><div><label>Merge in</label><select id="mgWho">${others.map((o) => `<option value="${o.row}" data-orders="${o.orders}" data-phone="${esc(o.phone)}">${esc(o.name || 'no name')}, ${esc(o.phone)}, ${o.orders} points</option>`).join('')}</select></div>
       <div><label>Total orders after merging</label><input id="mgTotal" type="number" min="0" max="99" /></div></div>
       <div class="row"><button id="mgGo" type="button">Merge</button></div></div>` : ''}
     <div id="edMsg" class="msg"></div>`;
@@ -133,9 +133,9 @@ $('tbl').addEventListener('click', (e) => {
   draw();
 });
 $('csv').addEventListener('click', () => {
-  const head = ['Name', 'Phone', 'Orders', 'Reward', 'Last order', 'Days since', 'Address', 'On LINE'];
+  const head = ['Name', 'Phone', 'Orders', 'Points', 'Reward', 'Last order', 'Days since', 'Address', 'On LINE'];
   const q = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
-  const lines = [head.map(q).join(','), ...rows().map((c) => [c.name, `="${c.phone}"`, c.orders, c.status, c.lastOrder, c.daysSince, c.address, c.hasLine ? 'Yes' : ''].map(q).join(','))];
+  const lines = [head.map(q).join(','), ...rows().map((c) => [c.name, `="${c.phone}"`, c.bought, c.orders, c.status, c.lastOrder, c.daysSince, c.address, c.hasLine ? 'Yes' : ''].map(q).join(','))];
   const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = 'customers.csv'; a.click(); URL.revokeObjectURL(url);
 });
