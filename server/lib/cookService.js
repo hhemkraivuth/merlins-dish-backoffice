@@ -333,6 +333,7 @@ async function processReceipt({ buffer, mime }, messageDate, deps) {
 async function processTypedReceipt(text, messageDate, deps) {
   const receiptId = newReceiptId();
   // Overhead lines (pots, bags, knives) go to their own tab. Whatever is left is read as an ingredient receipt.
+  text = require('./receiptShipping').splitShipping(text);
   const oh = splitOverheads(text, messageDate, deps.paidBy);
   if (!oh.found) return processIngredientReceipt(text, messageDate, deps, receiptId);
   if (!deps.appendOverheads) return ['Overheads are not set up on this server yet.'];

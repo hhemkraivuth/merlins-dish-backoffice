@@ -69,3 +69,14 @@ test('an ads line keeps who paid it', () => {
   assert.strictEqual(r.items[0].paidBy, 'Kay');
   assert.strictEqual(overheadRows(r.items)[0][6], 'Kay');
 });
+
+test('shipping is not product cost: it leaves the paid total and is logged on its own', () => {
+  const { splitShipping } = require('../lib/receiptShipping');
+  const { splitOverheads } = require('../lib/overheads');
+  const text = splitShipping('28/12/2026\nat Lazada\n26oz cup 12x25pcs 133thb ea\n12oz cups 12x25pcs 86thb ea\nshipping 270\nshipping voucher 38\npaid 1871.60\nat Makro\nonion 2kg 90thb');
+  const oh = splitOverheads(text, today);
+  assert.deepStrictEqual(oh.items.map((i) => [i.name, i.price, i.shop]), [['Shipping fee', 232, 'Lazada']]);
+  const r = read(oh.rest);
+  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.items.map((i) => i.price), [995.74, 643.86, 90]);
+});

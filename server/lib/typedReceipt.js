@@ -410,4 +410,4 @@ function foreignNeeds(text, today) {
   return out;
 }
 
-module.exports = { foreignNeeds, parseTypedReceipt, looksLikeTypedReceipt, matchIngredient, tokens };
+module.exports = { PAID_TOTAL, foreignNeeds, parseTypedReceipt, looksLikeTypedReceipt, matchIngredient, tokens };
