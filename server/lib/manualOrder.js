@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const { parseDate, formatDMY } = require('./dates');
 
 const { defaultShorthand } = require('./aliases');
+const { priceLine } = require('./handMenu');
 const { PASTAS } = require('./dishes');
 
 const SHOWN = { 'Dark beer Stew': 'Dark Beer Stew', 'Braised Lamb shank': 'Braised Lamb Shank' };
@@ -45,9 +46,24 @@ function fullName(raw, dishes) {
 
 const money = (n) => (n === null || n === undefined ? '' : Math.round(n * 100) / 100);
 const PRICE_TAIL = /^(?:(\d+)\s*x\s+)?(.+?)\s+(?:฿\s*)?(\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i;
+const MAX_QTY = 20; // a last number up to 20 is how many ("rws r 2"), above that it is the price of one
+
+// "rws r 2", "rws 2r", "2x cs", "cs 165". price null means take it from the menu.
+function itemLine(line) {
+  let m = line.match(/^(?:(\d+)\s*x\s+)?(.+?)\s+(\d{1,2})\s*(r|l)$/i);
+  if (m) return { qty: Number(m[3]), name: `${m[2].trim()} ${m[4]}`, price: null };
+  m = line.match(PRICE_TAIL);
+  if (m) {
+    const n = Number(m[3]);
+    if (!m[1] && Number.isInteger(n) && n >= 1 && n <= MAX_QTY && !/(thb|baht|฿)/i.test(line)) return { qty: n, name: m[2].trim(), price: null };
+    return { qty: Number(m[1] || 1), name: m[2].trim(), price: n };
+  }
+  m = line.match(/^(?:(\d+)\s*x\s+)?([a-z&].*?)$/i);
+  return m ? { qty: Number(m[1] || 1), name: m[2].trim(), price: null } : null;
+}
 
 // Returns { orders: [{ dmy, name, rows, total }], problems }
-function parseManualOrders(text, today, shorthand = defaultShorthand()) {
+function parseManualOrders(text, today, shorthand = defaultShorthand(), feed = null) {
   const blocks = String(text || '').split(/\r?\n\s*\r?\n/).map((b) => b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
   const orders = []; const problems = [];
   for (const lines of blocks) {
@@ -68,26 +84,39 @@ function parseManualOrders(text, today, shorthand = defaultShorthand()) {
       if ((m = line.match(/^total\s*[:\-]?\s*(?:฿\s*)?(\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i))) { stated = Number(m[1]); continue; }
       if ((m = line.match(/^delivery(?:\s+fee)?\s*[:\-]?\s*(?:฿\s*)?(\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i))) { delivery += Number(m[1]); continue; }
       if ((m = line.match(/^discount\s*[:\-]?\s*(?:฿\s*)?(\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i))) { discount += Number(m[1]); continue; }
-      m = line.match(PRICE_TAIL);
-      if (!m) { bad = line; break; }
-      items.push({ qty: Number(m[1] || 1), name: m[2].trim(), price: Number(m[3]) });
+      const item = itemLine(line);
+      if (!item) { bad = line; break; }
+      items.push(item);
     }
     if (pinBad) { problems.push(`${dmy} ${name}: ${pinBad} Nothing was added for this order.`); continue; }
     if (bad) { problems.push(`${dmy} ${name}: couldn't read "${bad}". Write it like: Creamy Chicken Soup 165`); continue; }
     if (!items.length) { problems.push(`${dmy} ${name}: no item lines`); continue; }
-    const total = items.reduce((s, i) => s + i.qty * i.price, 0) + delivery - discount;
+    // Name and price each line. The signature below stays on the words as typed, so retyping never adds twice.
+    const unknown = []; const priced = []; let why = null; let promoOff = 0;
+    for (const it of items) {
+      const n = fullName(it.name, shorthand.dishes);
+      const found = feed ? priceLine(n || it.name, feed) : { error: `I couldn't reach the order app for prices. Put the price after "${it.name}"` };
+      if (it.price === null && found.error) { why = found.error; break; }
+      if (!n && found.error) unknown.push(it.name);
+      if (it.price === null) promoOff += it.qty * found.off;
+      priced.push({ name: found.error ? n || it.name : found.name, price: it.price === null ? found.price : it.price, id: found.id || null, variant: found.variant || null });
+    }
+    if (why) { problems.push(`${dmy} ${name}: ${why}. Nothing was added for this order.`); continue; }
+    const fromMenu = items.some((i) => i.price === null);
+    const total = items.reduce((s, i, k) => s + i.qty * priced[k].price, 0) + delivery - discount - promoOff;
     if (stated !== null && Math.abs(stated - total) > 0.5) { problems.push(`${dmy} ${name}: the lines add to ${total} but you wrote total ${stated}. Nothing was added for this order.`); continue; }
 
-    const sig = crypto.createHash('sha1').update([dmy, time, name, JSON.stringify(items), delivery, discount, from].join('|')).digest('hex').slice(0, 10);
+    const typedDiscount = discount; discount += promoOff;
+    const sig = crypto.createHash('sha1').update([dmy, time, name, JSON.stringify(items), delivery, typedDiscount, from].join('|')).digest('hex').slice(0, 10);
     const ref = `#M${sig.slice(0, 4).toUpperCase()}`;
-    const unknown = [];
-    const shown = items.map((it) => { const n = fullName(it.name, shorthand.dishes); if (!n) unknown.push(it.name); return n || it.name; });
-    const rows = items.map((it, i) => [dmy, shown[i], 'LINE', from, 'Order', it.qty, it.price, '', money(it.qty * it.price), name, ref, time, `L|M${sig}|${i}`, i === 0 ? ['Typed in by hand', phone && `Phone ${phone}`, address && `Address ${address}`, pin && `Pin ${pin.lat}, ${pin.lng}`, riderNote && `Rider note ${riderNote}`, redeem && `Redeemed the ${redeem} point reward`].filter(Boolean).join('. ') : '']);
+    const rows = items.map((it, i) => [dmy, priced[i].name, 'LINE', from, 'Order', it.qty, priced[i].price, '', money(it.qty * priced[i].price), name, ref, time, `L|M${sig}|${i}`, i === 0 ? ['Typed in by hand', phone && `Phone ${phone}`, address && `Address ${address}`, pin && `Pin ${pin.lat}, ${pin.lng}`, riderNote && `Rider note ${riderNote}`, redeem && `Redeemed the ${redeem} point reward`].filter(Boolean).join('. ') : '']);
     if (delivery) rows.push([dmy, 'Delivery fee charged', 'LINE', from, 'Delivery', 1, money(delivery), '', money(delivery), name, ref, time, `L|M${sig}|f`, '']);
     if (discount) rows.push([dmy, 'Promo discount', 'LINE', from, 'Discount', 1, '', money(discount), money(-discount), name, ref, time, `L|M${sig}|d`, '']);
     // What Lily pays the rider (not what the customer was charged). Same Rider row the Index page and "rider 001 55" make.
     const riderRow = riderFee === null ? null : require('./ledger').riderRow({ dmy, orderNo: ref, customer: name, fee: riderFee });
-    orders.push({ dmy, name, ref, total, rows, unknown, phone, address, redeem, pin, riderNote, riderFee, riderRow });
+    const stock = items.map((it, i) => ({ key: `L|M${sig}|${i}`, id: priced[i].id, variant: priced[i].variant, qty: it.qty })).filter((l) => l.id);
+    const listed = items.map((it, i) => `${it.qty}x ${priced[i].name} ฿${money(it.qty * priced[i].price)}`);
+    orders.push({ dmy, name, ref, total, rows, unknown, stock, listed, fromMenu, phone, address, redeem, pin, riderNote, riderFee, riderRow });
   }
   return { orders, problems };
 }

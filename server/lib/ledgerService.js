@@ -67,7 +67,9 @@ async function addManualOrders(text) {
   const { applyShorthandRows, defaultShorthand } = require('./aliases');
   let sh = defaultShorthand();
   try { sh = applyShorthandRows(sh, await require('./cookLog').readShorthandRows()); } catch (err) { /* defaults */ }
-  const { orders, problems } = parseManualOrders(text, bangkokToday(), sh);
+  let feed = null;
+  try { feed = await require('./handMenu').fetchFeed(); } catch (err) { /* lines with a price still work */ }
+  const { orders, problems } = parseManualOrders(text, bangkokToday(), sh, feed);
   await ensureTab(LEDGER_TAB, LEDGER_HEADERS);
   const sheet = await readTab(LEDGER_TAB);
   const have = new Set(sheet.filter((r) => String(r[COL.channel]).trim() === 'LINE').map((r) => String(r[COL.key]).trim()));
@@ -78,6 +80,8 @@ async function addManualOrders(text) {
   }
   const rows = added.flatMap((o) => o.rows.filter((r) => !have.has(r[COL.key])));
   if (rows.length) await appendChunks(LEDGER_TAB, rows, { raw: true });
+  const stockOf = new Map();
+  for (const o of added) stockOf.set(o.ref, await require('./handStock').take(o.stock, o.dmy));
   // Customer details go to the CRM (Customers tab) once per newly added order, so typing an order twice never double counts.
   const crmOf = new Map();
   const hasCrm = (o) => o.phone || o.address || o.redeem || o.pin || o.riderNote;
@@ -104,7 +108,7 @@ async function addManualOrders(text) {
     await saveRider([o.riderRow], [o.riderRow[COL.key]]);
     riderOf.set(o.ref, o.riderFee);
   }
-  const brief = (o) => ({ date: o.dmy, name: o.name, ref: o.ref, total: o.total, crm: crmOf.get(o.ref) || null, rider: riderOf.has(o.ref) ? riderOf.get(o.ref) : null, noPhone: !o.phone, unknown: o.unknown });
+  const brief = (o) => ({ date: o.dmy, name: o.name, ref: o.ref, total: o.total, crm: crmOf.get(o.ref) || null, rider: riderOf.has(o.ref) ? riderOf.get(o.ref) : null, noPhone: !o.phone, unknown: o.unknown, listed: o.listed, stock: stockOf.get(o.ref) || [] });
   return { added: added.map(brief), skipped: skipped.map((o) => ({ ...brief(o), crmLate: lateCrm.includes(o.ref) })), problems };
 }
 
@@ -153,7 +157,9 @@ async function deleteLedgerRange({ from, to, channel = 'All', dryRun = false }) 
   const rows = await readOrEmpty(LEDGER_TAB);
   const count = rows.slice(1).filter((r) => rowInRange(r, from, to, channel)).length;
   if (dryRun || !count) return { count, deleted: 0 };
+  const keys = rows.slice(1).filter((r) => rowInRange(r, from, to, channel)).map((r) => String(r[COL.key] || '').trim());
   const deleted = await deleteRowsWhere(LEDGER_TAB, (r) => rowInRange(r, from, to, channel));
+  await returnHandStock(keys);
   return { count, deleted };
 }
 
@@ -171,10 +177,16 @@ async function deleteTabRange({ target, from, to, dryRun = false }) {
   return { count, deleted };
 }
 
+async function returnHandStock(keys) {
+  if (!keys.some((k) => k.startsWith('L|M'))) return;
+  try { await require('./handStock').giveBack(keys); } catch (err) { console.error('Hand stock return:', err.message); }
+}
+
 async function deleteLedgerRow(key) {
   const k = String(key || '').trim();
   if (!k) throw new Error('No row key was sent.');
   const deleted = await deleteRowsWhere(LEDGER_TAB, (r) => String(r[COL.key] || '').trim() === k);
+  if (deleted) await returnHandStock([k]);
   return { deleted };
 }
 
@@ -187,6 +199,9 @@ async function updateLedgerRow(key, changes) {
   const at = rows.findIndex((r, i) => i > 0 && String(r[COL.key] || '').trim() === k);
   if (at < 0) throw new Error('That row is no longer in the Ledger. Reload the page.');
   await updateCells(LEDGER_TAB, at + 1, cells.cells);
+  if (k.startsWith('L|M') && changes.qty !== undefined) {
+    try { await require('./handStock').requantify(k, num(changes.qty), String(rows[at][COL.date])); } catch (err) { console.error('Hand stock edit:', err.message); }
+  }
   return { updated: cells.cells.length };
 }
 
