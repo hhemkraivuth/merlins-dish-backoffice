@@ -1,4 +1,4 @@
-// Direct (LINE or Instagram) orders that came in while the bot was down, typed in by hand.
+// Direct (LINE or Instagram) orders typed in by hand. Her shorthand is saved as full dish names.
 //
 //   23/10 นทิน        (add ig after the date for an Instagram order: 23/10 ig Cee)
 //   Red Wine Beef Stew (Regular) 285
@@ -14,11 +14,40 @@
 const crypto = require('crypto');
 const { parseDate, formatDMY } = require('./dates');
 
+const { defaultShorthand } = require('./aliases');
+const { PASTAS } = require('./dishes');
+
+const SHOWN = { 'Dark beer Stew': 'Dark Beer Stew', 'Braised Lamb shank': 'Braised Lamb Shank' };
+const SIZED = ['Red Wine Beef Stew', 'Dark beer Stew', 'Tuscan Pork Braise'];
+const PASTA_DISHES = ['Polished Pork Bolognese', 'Noir Ragu'];
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const squash = (s) => String(s).toLowerCase().replace(/[^a-z0-9&]/g, '');
+const pastaWord = (w) => { const k = squash(w); const hit = k.length >= 4 ? PASTAS.filter((p) => p.startsWith(k)) : []; return hit.length === 1 ? cap(hit[0]) : null; };
+
+// "rws r" -> "Red Wine Beef Stew (Regular)", "bolog + riga" -> "Polished Pork Bolognese + Pasta (Rigatoni)".
+// Returns null when the words are not known, so the line is kept exactly as typed.
+function fullName(raw, dishes) {
+  const text = String(raw).trim();
+  if (text.includes('(')) return text;
+  if (pastaWord(text)) return `${pastaWord(text)} (Extra)`;
+  if (/^bacon(\s+steak)?$/i.test(text)) return 'Bacon Steak';
+  const words = text.replace(/\+/g, ' ').split(/\s+/).filter((w) => w && !/^pasta$/i.test(w));
+  let size = ''; let pasta = null;
+  const last = () => words[words.length - 1] || '';
+  if (words.length > 1 && /^(r|regular|l|large)$/i.test(last())) size = /^r/i.test(words.pop()) ? 'Regular' : 'Large';
+  if (words.length > 1 && pastaWord(last())) pasta = pastaWord(words.pop());
+  const names = new Set(dishes.values());
+  const key = squash(words.join(''));
+  const dish = dishes.get(key) || [...names].find((n) => squash(n) === key);
+  if (!dish || (size && !SIZED.includes(dish)) || (pasta && !PASTA_DISHES.includes(dish))) return null;
+  return `${SHOWN[dish] || dish}${pasta ? ` + Pasta (${pasta})` : ''}${size ? ` (${size})` : ''}`;
+}
+
 const money = (n) => (n === null || n === undefined ? '' : Math.round(n * 100) / 100);
 const PRICE_TAIL = /^(?:(\d+)\s*x\s+)?(.+?)\s+(?:฿\s*)?(\d+(?:\.\d+)?)\s*(?:thb|baht|฿)?$/i;
 
 // Returns { orders: [{ dmy, name, rows, total }], problems }
-function parseManualOrders(text, today) {
+function parseManualOrders(text, today, shorthand = defaultShorthand()) {
   const blocks = String(text || '').split(/\r?\n\s*\r?\n/).map((b) => b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
   const orders = []; const problems = [];
   for (const lines of blocks) {
@@ -51,14 +80,16 @@ function parseManualOrders(text, today) {
 
     const sig = crypto.createHash('sha1').update([dmy, time, name, JSON.stringify(items), delivery, discount, from].join('|')).digest('hex').slice(0, 10);
     const ref = `#M${sig.slice(0, 4).toUpperCase()}`;
-    const rows = items.map((it, i) => [dmy, it.name, 'LINE', from, 'Order', it.qty, it.price, '', money(it.qty * it.price), name, ref, time, `L|M${sig}|${i}`, i === 0 ? ['Typed in by hand (bot was down)', phone && `Phone ${phone}`, address && `Address ${address}`, pin && `Pin ${pin.lat}, ${pin.lng}`, riderNote && `Rider note ${riderNote}`, redeem && `Redeemed the ${redeem} point reward`].filter(Boolean).join('. ') : '']);
+    const unknown = [];
+    const shown = items.map((it) => { const n = fullName(it.name, shorthand.dishes); if (!n) unknown.push(it.name); return n || it.name; });
+    const rows = items.map((it, i) => [dmy, shown[i], 'LINE', from, 'Order', it.qty, it.price, '', money(it.qty * it.price), name, ref, time, `L|M${sig}|${i}`, i === 0 ? ['Typed in by hand', phone && `Phone ${phone}`, address && `Address ${address}`, pin && `Pin ${pin.lat}, ${pin.lng}`, riderNote && `Rider note ${riderNote}`, redeem && `Redeemed the ${redeem} point reward`].filter(Boolean).join('. ') : '']);
     if (delivery) rows.push([dmy, 'Delivery fee charged', 'LINE', from, 'Delivery', 1, money(delivery), '', money(delivery), name, ref, time, `L|M${sig}|f`, '']);
     if (discount) rows.push([dmy, 'Promo discount', 'LINE', from, 'Discount', 1, '', money(discount), money(-discount), name, ref, time, `L|M${sig}|d`, '']);
     // What Lily pays the rider (not what the customer was charged). Same Rider row the Index page and "rider 001 55" make.
     const riderRow = riderFee === null ? null : require('./ledger').riderRow({ dmy, orderNo: ref, customer: name, fee: riderFee });
-    orders.push({ dmy, name, ref, total, rows, phone, address, redeem, pin, riderNote, riderFee, riderRow });
+    orders.push({ dmy, name, ref, total, rows, unknown, phone, address, redeem, pin, riderNote, riderFee, riderRow });
   }
   return { orders, problems };
 }
 
-module.exports = { parseManualOrders };
+module.exports = { parseManualOrders, fullName };

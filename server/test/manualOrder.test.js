@@ -89,3 +89,13 @@ test('the rider line does not change the order ref, so adding it later finds the
   const day = new Date(Date.UTC(2026, 10, 19));
   assert.strictEqual(parseManualOrders(base, day).orders[0].ref, parseManualOrders(base + '\nrider 55', day).orders[0].ref);
 });
+
+test('her shorthand is saved as full dish names, and retyping still adds nothing', () => {
+  const { parseManualOrders } = require('../lib/manualOrder');
+  const out = parseManualOrders('30/12 K Bow\nrws r 285\ndbs r 265\nbolog + riga 195\ncs 165\nbs 165\ntubetti 45\ndelivery 120\ntotal 1240thb\nphone 0818126927\nrider 85', new Date(Date.UTC(2026, 11, 31)));
+  const o = out.orders[0];
+  assert.deepStrictEqual(o.rows.slice(0, 6).map((r) => r[1]), ['Red Wine Beef Stew (Regular)', 'Dark Beer Stew (Regular)', 'Polished Pork Bolognese + Pasta (Rigatoni)', 'Creamy Chicken Soup', 'Pecorino & Broccoli Cream Soup', 'Tubetti (Extra)']);
+  assert.strictEqual(o.total, 1240);
+  assert.strictEqual(o.ref, '#M235D');
+  assert.deepStrictEqual(o.unknown, []);
+});

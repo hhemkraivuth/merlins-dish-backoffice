@@ -64,7 +64,10 @@ async function syncLineOrders() {
 // Direct orders typed in by hand (the bot was down). Typing the same order again adds nothing.
 async function addManualOrders(text) {
   const { parseManualOrders } = require('./manualOrder');
-  const { orders, problems } = parseManualOrders(text, bangkokToday());
+  const { applyShorthandRows, defaultShorthand } = require('./aliases');
+  let sh = defaultShorthand();
+  try { sh = applyShorthandRows(sh, await require('./cookLog').readShorthandRows()); } catch (err) { /* defaults */ }
+  const { orders, problems } = parseManualOrders(text, bangkokToday(), sh);
   await ensureTab(LEDGER_TAB, LEDGER_HEADERS);
   const sheet = await readTab(LEDGER_TAB);
   const have = new Set(sheet.filter((r) => String(r[COL.channel]).trim() === 'LINE').map((r) => String(r[COL.key]).trim()));
@@ -101,7 +104,7 @@ async function addManualOrders(text) {
     await saveRider([o.riderRow], [o.riderRow[COL.key]]);
     riderOf.set(o.ref, o.riderFee);
   }
-  const brief = (o) => ({ date: o.dmy, name: o.name, ref: o.ref, total: o.total, crm: crmOf.get(o.ref) || null, rider: riderOf.has(o.ref) ? riderOf.get(o.ref) : null, noPhone: !o.phone });
+  const brief = (o) => ({ date: o.dmy, name: o.name, ref: o.ref, total: o.total, crm: crmOf.get(o.ref) || null, rider: riderOf.has(o.ref) ? riderOf.get(o.ref) : null, noPhone: !o.phone, unknown: o.unknown });
   return { added: added.map(brief), skipped: skipped.map((o) => ({ ...brief(o), crmLate: lateCrm.includes(o.ref) })), problems };
 }
 
