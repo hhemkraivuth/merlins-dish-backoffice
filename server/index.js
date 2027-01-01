@@ -275,6 +275,8 @@ app.post('/api/huddle/run', ledgerRoute.runHuddle);
 app.post('/webhook/line', lineRoute.webhook);
 // Rider fees typed in the order app's LINE group, passed on by the order bot.
 app.post('/api/bot/rider', require('./routes/botRider').handle);
+// Grab menu screenshots sent to the order app's LINE group.
+app.post('/api/bot/grab-screen', require('./routes/botGrab').handle);
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 

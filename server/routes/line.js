@@ -108,6 +108,7 @@ function defaultDeps() {
     },
     stock: { getAll: getAllStock, setCount: setStockCount },
     botAct: (action, body) => require('../lib/botAdmin').act(action, body),
+    grabScreen: (picture, deps) => require('../lib/grabStock').applyGrabScreen(picture, { run: (text) => runCommands(text, deps) }),
     // Photo receipts are off unless RECEIPT_PHOTOS=on (they need an Anthropic key). Typed receipts always work.
     receiptPhotos: String(process.env.RECEIPT_PHOTOS || '').toLowerCase() === 'on',
     receipt: require('../lib/receiptDeps').buildReceiptDeps(),
@@ -163,6 +164,17 @@ function createHandler(getDeps) {
     }
 
     if (ev.message.type === 'image') {
+      // A Grab menu screenshot sets the stock left. Any other photo carries on as before.
+      if (deps.grabScreen) {
+        try {
+          const replies = await deps.grabScreen(await deps.getContent(ev.message.id, deps.token), deps);
+          if (replies) { for (const r of replies) await sendBack(deps, ev, r); return; }
+        } catch (err) {
+          console.error('Grab screenshot failed:', err);
+          // A receipt photo must still be read if the Grab check is the part that broke.
+          if (!deps.receiptPhotos) return sendBack(deps, ev, `Couldn't read that picture (${String(err.message).slice(0, 200)}). Nothing changed. You can still type: left dbs 1, cs 4`);
+        }
+      }
       if (!deps.receiptPhotos) {
         return sendBack(deps, ev, 'Receipt photos are switched off. Type the receipt instead, for example:\n18/10\nminced pork 1000g 110thb');
       }

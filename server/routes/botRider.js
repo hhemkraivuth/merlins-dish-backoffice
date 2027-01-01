@@ -27,4 +27,4 @@ function createHandler(getDeps) {
 }
 
 const handle = createHandler(() => require('./line').getDefaultDeps().rider);
-module.exports = { handle, createHandler };
+module.exports = { handle, createHandler, sameToken: same };
