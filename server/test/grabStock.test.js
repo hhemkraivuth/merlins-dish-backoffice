@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { applyGrabScreen, toCommand } = require('../lib/grabStock');
 
 // Lily's own screen of 02/01/2027.
-const screen = { grab_menu: true, items: [
+const screen = { items: [
   { name: 'Braised Lamb Shank - Tender AU La...', on: false, left: null },
   { name: 'Red Wine Beef Stew - Melt-in-Mouth...', on: false, left: null },
   { name: 'Dark Beer Stew - Homemade Irish St...', on: true, left: 1 },
@@ -26,7 +26,7 @@ test('on with no number and unknown items are left alone', () => {
 
 test('other photos change nothing', async () => {
   let ran = 0;
-  const out = await applyGrabScreen({}, { read: async () => ({ grab_menu: false }), run: async () => { ran += 1; } });
+  const out = await applyGrabScreen({}, { read: async () => ({ items: [] }), run: async () => { ran += 1; } });
   assert.strictEqual(out, null);
   assert.strictEqual(ran, 0);
 });

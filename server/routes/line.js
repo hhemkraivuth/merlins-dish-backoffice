@@ -176,7 +176,7 @@ function createHandler(getDeps) {
         }
       }
       if (!deps.receiptPhotos) {
-        return sendBack(deps, ev, 'Receipt photos are switched off. Type the receipt instead, for example:\n18/10\nminced pork 1000g 110thb');
+        return sendBack(deps, ev, 'I could not see a Grab menu in that picture, so no stock changed. Receipt photos are switched off. Type it instead, for example:\nleft dbs 1, cs 4\nor a receipt:\n18/10\nminced pork 1000g 110thb');
       }
       try {
         const content = await deps.getContent(ev.message.id, deps.token);

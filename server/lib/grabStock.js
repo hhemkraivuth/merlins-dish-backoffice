@@ -11,11 +11,11 @@ const DISHES = [
   [/bolognese/i, 'bolo'], [/pecorino|broccoli/i, 'brocs'], [/chicken.*soup/i, 'cs'], [/pomodoro|rosso/i, 'rosso'],
 ];
 
-const PROMPT = `This picture was sent to a small kitchen's chat. Decide whether it is a screenshot of the GrabFood Merchant app "Menu" item list.
-Return strict JSON only, no markdown fences:
-{"grab_menu": boolean, "items": [{"name": string, "on": boolean, "left": number or null}]}
-"on" is the item's switch (green is on, grey is off; "Out of stock" means off). "left" is the number in "N left", otherwise null.
-Only list items whose name and whose switch are both clearly visible. Never guess. If it is any other picture, return {"grab_menu": false, "items": []}.`;
+const PROMPT = `This picture was sent to a small kitchen's chat. It may be a phone screenshot of the menu list in the GrabFood Merchant app, often cropped, with no title. Each row there has a small dish photo, the dish name (often cut off with "..."), a price in baht and an on/off switch. Under the name there may be "N left" or "Out of stock indefinitely".
+List every such row. Return strict JSON only, no markdown fences:
+{"items": [{"name": string, "on": boolean, "left": number or null}]}
+"on" is the row's switch (green is on, grey is off; "Out of stock" means off). "left" is the number in "N left", otherwise null.
+Only list rows whose name and switch are both visible. Never guess a number. If the picture has no such rows (a receipt, food, anything else), return {"items": []}.`;
 
 let client = null;
 async function readScreen(buffer, mime) {
@@ -52,7 +52,12 @@ function toCommand(read) {
 // not a Grab menu screen, so other photos in a group stay ignored.
 async function applyGrabScreen({ buffer, mime }, { read = readScreen, run }) {
   const seen = await read(buffer, mime);
-  if (!seen || !seen.grab_menu) return null;
+  const rows = (seen && seen.items) || [];
+  // Decided by what is on the rows, not by the reader's opinion of the picture: one of our dishes must be there.
+  if (!rows.some((item) => DISHES.some(([re]) => re.test(String(item.name || ''))))) {
+    console.log(`Picture read as not a Grab menu: ${JSON.stringify(seen).slice(0, 300)}`);
+    return null;
+  }
   const { command, skipped } = toCommand(seen);
   if (!command) return ['I can see your Grab menu but no counts I can use, so nothing changed.'];
   const replies = (await run(command)) || [];
