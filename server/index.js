@@ -273,6 +273,8 @@ app.post('/api/huddle/run', ledgerRoute.runHuddle);
 
 // Back of house LINE group (own LINE channel, separate from the customer bot)
 app.post('/webhook/line', lineRoute.webhook);
+// Rider fees typed in the order app's LINE group, passed on by the order bot.
+app.post('/api/bot/rider', require('./routes/botRider').handle);
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
