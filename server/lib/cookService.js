@@ -45,7 +45,7 @@ const HELP = [
   'Stock: send "stock" to list counts, or "stock coke zero zero 5" to set one (full item name).',
   '',
   'Numbers: "huddle" for the daily team summary, "week" or "month" for income and costs, "sync" to pull in the latest LINE orders.',
-  'Rider fee: "rider 001 55" logs what you paid the rider for LINE order #001 (add a date for another day, "rider 001,002 80" splits one trip evenly).',
+  'Rider fee: the date on one line, then "Order 001 rider 68" on the next. "rider 001 55" also logs what you paid the rider for LINE order #001 (add a date for another day, "rider 001,002 80" splits one trip evenly).',
 ].join('\n');
 
 // How many packs a receipt line adds: "2pcs" or "3 bags" is that many, a weight alone ("salt 1000g") is one pack.
